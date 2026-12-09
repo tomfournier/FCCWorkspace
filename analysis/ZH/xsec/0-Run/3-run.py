@@ -73,8 +73,8 @@ cmds = {'pre-selection':   'fccanalysis run',
 #############################
 
 # Expand dash-separated channel and energy values into lists.
-cats = arg.cat.split('-')                      # Decay categories: ['ee'] or ['ee', 'mumu']
-ecms = [int(e) for e in arg.ecm.split('-')]  # Energies: [240] or [240, 365]
+cats = arg.cats.split('-')                    # Decay categories: ['ee'] or ['ee', 'mumu']
+ecms = [int(e) for e in arg.ecms.split('-')]  # Energies: [240] or [240, 365]
 
 scripts = [script_map[s] for s in arg.run.split('-')]
 if 'pre-selection' in scripts and not arg.run_batch:
@@ -151,7 +151,7 @@ if __name__ == '__main__':
                     if result != 0: sys.exit(result)
 
             if 'plots' in scripts:
-                result = main(arg.cat, ecm, 'plots')
+                result = main(arg.cats, ecm, 'plots')
                 if result != 0: sys.exit(result)
     except KeyboardInterrupt:
         pass  # Do not show Traceback when doing keyboard interrupt

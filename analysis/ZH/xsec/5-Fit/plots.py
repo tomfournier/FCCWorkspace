@@ -49,8 +49,8 @@ from fitting import plot_1d_scans, params_label
 ####################
 
 # Parse main inputs
-ecms, sels = arg.ecm.split('-'), arg.sels.split('-')
-cats = [cat for cat in arg.cat.split('-') if cat]
+ecms, sels = arg.ecms.split('-'), arg.sels.split('-')
+cats = [cat for cat in arg.cats.split('-') if cat]
 if arg.lep:
     cats = cats + ['leptonic'] if cats else ['leptonic']
 if arg.combine:

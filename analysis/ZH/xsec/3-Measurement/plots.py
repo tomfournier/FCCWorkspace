@@ -42,7 +42,7 @@ from plotting.plotting import plot_configs, get_args
 ### SETUP CONFIG SETTINGS ###
 #############################
 
-cats, ecm, sels = arg.cat.split('-'), arg.ecm, arg.sels.split('-')
+cats, ecm, sels = arg.cats.split('-'), arg.ecm, arg.sels.split('-')
 lumi = 10.8 if ecm==240 else (3.12 if ecm==365 else -1)
 
 if arg.hl: sels = high_low_sels(sels, [sel for sel in sels if 'sel0' not in sels])

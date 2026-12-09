@@ -54,7 +54,7 @@ rcParams['text.latex.preamble'] += r'\usepackage{amssymb}'
 
 # Parse main inputs
 sels: list[str] = arg.sels.split('-')
-cats: list[str] = [cat for cat in arg.cat.split('-') if cat]
+cats: list[str] = [cat for cat in arg.cats.split('-') if cat]
 if arg.lep:
     cats = cats + ['leptonic'] if cats else ['leptonic']
 if arg.combine:

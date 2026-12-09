@@ -156,6 +156,7 @@ def add_bdt_inputs(
         help='Validation/Training splitting fraction (default: 0.5)'
     )
 
+
 def add_bdt_training(
         parser: ArgumentParser,
         group: _ArgumentGroup | None = None
@@ -194,7 +195,6 @@ def add_bdt_eval(
         default=False,
         help='Plot decision trees'
     )
-
     args.add_argument(
         '--check',
         action=BooleanOptionalAction,
@@ -608,11 +608,11 @@ def add_nlo_bias_args(
         help='Injected coefficients as separate or comma-separated NAME=VALUE pairs; unspecified coefficients default to zero'
     )
     args.add_argument(
-            '--freeze',
-            action='store_true',
-            default=False,
-            help='Freeze background parameters'
-        )
+        '--freeze',
+        action='store_true',
+        default=False,
+        help='Freeze background parameters'
+    )
     args.add_argument(
         '--float',
         action='store_true',

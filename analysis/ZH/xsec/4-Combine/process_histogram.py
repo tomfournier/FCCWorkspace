@@ -45,7 +45,7 @@ from tools.process import get_hist, concat, unroll
 #############################
 
 # Decay categories to process (from command-line: cat1-cat2 format)
-cats, ecm, sels = arg.cat.split('-'), arg.ecm, arg.sels.split('-')
+cats, ecm, sels = arg.cats.split('-'), arg.ecm, arg.sels.split('-')
 
 # Define cross-section scaling factors based on polarization or luminosity
 # Used to rescale histograms to match different beam configurations

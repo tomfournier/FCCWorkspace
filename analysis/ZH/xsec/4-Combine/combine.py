@@ -38,7 +38,7 @@ from datacard import do_combine
 ### SETUP CONFIG SETTINGS ###
 #############################
 
-cats, ecms, sels = arg.cat.split('-'), arg.ecm.split('-'), arg.sels.split('-')
+cats, ecms, sels = arg.cats.split('-'), arg.ecms.split('-'), arg.sels.split('-')
 
 mc_stats = arg.mc_stats    # Include MC statistical uncertainties (default: False, assume Poisson)
 rebin    = arg.rebin       # Histogram rebinning factor (1 = no rebinning)
