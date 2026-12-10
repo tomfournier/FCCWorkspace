@@ -794,7 +794,7 @@ def measurement_cutflow_parser(description: str | None = None) -> ArgumentParser
 def combine_process_histogram_parser(description: str | None = None) -> ArgumentParser:
     parser = base_parser(
         description or 'Histogram Processing Script',
-        include_cat=True, cat_multi=True, include_ecm=True,
+        include_cat=True, include_ecm=True,
         include_sel=True, sel_multi=True, sel_default='Baseline')
     add_polarization(parser)
     return parser
@@ -803,8 +803,7 @@ def combine_process_histogram_parser(description: str | None = None) -> Argument
 def combine_parser(description: str | None = None) -> ArgumentParser:
     parser = base_parser(
         description or 'Datacard making script',
-        include_cat=True, cat_multi=True,
-        include_ecm=True, ecm_multi=True,
+        include_cat=True, include_ecm=True,
         include_sel=True, sel_multi=True, sel_default='Baseline')
     add_combine_args(parser)
     return parser

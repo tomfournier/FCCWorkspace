@@ -109,7 +109,7 @@ def main(cat: str, ecm: int, script: str) -> None:
     log_msg('▶ STARTING', script, cat=cat, ecm=ecm)
 
     # Forward only arguments supported by the selected downstream parser.
-    stage_args = update_namespace(arg, ecm=ecm)
+    stage_args = update_namespace(arg, cat=cat, ecm=ecm)
     parser = {'directory': '4-Combine', 'script': script}
     extra_args = get_extra_args(stage_args, parser, create_parser)
     result = subprocess.run(cmds[script].split() + [f'{path}/{script}.py'] + extra_args,
@@ -128,9 +128,10 @@ def main(cat: str, ecm: int, script: str) -> None:
 if __name__ == '__main__':
     try:
         for ecm in ecms:
-            for script in scripts:
-                result = main(arg.cats, ecm, script)
-                if result != 0: sys.exit(result)
+            for cat in cats:
+                for script in scripts:
+                    result = main(cat, ecm, script)
+                    if result != 0: sys.exit(result)
     except KeyboardInterrupt:
         pass  # Do not show Traceback when doing keyboard interrupt
     except Exception:

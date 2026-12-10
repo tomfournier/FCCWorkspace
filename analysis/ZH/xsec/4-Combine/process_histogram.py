@@ -2,10 +2,7 @@
 ### STANDARD LIBRARIES IMPORT ###
 #################################
 
-import os
-
 from time import time
-from ROOT import TFile
 
 # Start timer for performance tracking
 t = time()
@@ -18,7 +15,8 @@ t = time()
 
 from parsing import set_log
 from zh_xsec.parsing import create_parser
-from logger import get_logger
+from logger import INSPECT, get_logger
+from tools.utils import timer
 parser = create_parser('4-Combine', 'process_histogram')
 arg = parser.parse_args()
 set_log(arg)
@@ -33,9 +31,8 @@ LOGGER = get_logger(__name__)
 
 # Load directory paths and histogram processing utilities
 from zh_xsec.userConfig import loc
-from samples import get_process_dict, get_process_list
-from tools.utils import timer, mkdir
-from constants import H_decays
+loc.set_default_type('Path')
+from samples import H_DECAYS_ALL, get_process_dict, get_process_list
 from tools.process import get_hist, concat, unroll
 
 
@@ -45,28 +42,73 @@ from tools.process import get_hist, concat, unroll
 #############################
 
 # Decay categories to process (from command-line: cat1-cat2 format)
-cats, ecm, sels = arg.cats.split('-'), arg.ecm, arg.sels.split('-')
+cat, ecm, sels = arg.cat, arg.ecm, arg.sels.split('-')
+
+inputdir = loc.get('HIST_RAW', cat, ecm)
+
+samples = list(get_process_list(cat, ecm).keys())
+hNames = ['zll_recoil_m', 'zll_recoil_m_tot'] if cat in ['ee', 'mumu'] else ['zqq_recoil_m', 'zqq_recoil_m_tot', 'zqq_m_recoil_m_mva', 'zqq_m_recoil_m_old_mva']
 
 # Define cross-section scaling factors based on polarization or luminosity
 # Used to rescale histograms to match different beam configurations
 if arg.ILC:        # ILC configuration
-    proc_scales = {'ZH': 1.048, 'WW': 0.971, 'ZZ': 0.939, 'Zgamma': 0.919}
+    scales = {'ZH': 1.048, 'WW': 0.971, 'ZZ': 0.939, 'Zgamma': 0.919}
 elif arg.polL:     # Left-handed polarization
-    proc_scales = {'ZH': 1.554, 'WW': 2.166, 'ZZ': 1.330, 'Zgamma': 1.263}
+    scales = {'ZH': 1.554, 'WW': 2.166, 'ZZ': 1.330, 'Zgamma': 1.263}
 elif arg.polR:     # Right-handed polarization
-    proc_scales = {'ZH': 1.047, 'WW': 0.219, 'ZZ': 1.011, 'Zgamma': 1.018}
+    scales = {'ZH': 1.047, 'WW': 0.219, 'ZZ': 1.011, 'Zgamma': 1.018}
 else:              # No scaling
-    proc_scales = {}
+    scales = {}
+
+processes   = get_process_dict(None, ecm, H_decays=H_DECAYS_ALL)
+proc_scales = {sample:scale for process, scale in scales.items() for sample in processes.get(process, ())}
 if proc_scales!={}:
     LOGGER.info('Rescaling histograms to alternative cross-sections')
 
 
 
-# Define physics processes and their Higgs decay modes
-processes = get_process_dict(
-    ['ZH', 'WW', 'ZZ', 'Zgamma', 'Rare'] + ['tt'] if ecm == 365 else [],
-    H_decays=H_decays+('ZZ_noInv',), ecm=ecm
-)
+########################
+### HELPER FUNCTIONS ###
+########################
+
+def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
+    high, low = ('_high', '_low') if 'mva' in hName else ('', '')
+
+    suffix_high, suffix_low = f'_{sel}_high_histo', f'_{sel}_low_histo'
+
+    # Retrieve high and low region histograms with optional scaling
+    h_high = get_hist(hName+high, proc, inputdir, suffix_high, 1, proc_scales)
+    h_low  = get_hist(hName+low,  proc, inputdir, suffix_low,  1, proc_scales)
+
+    if h_high is None or h_low is None:
+        return hists
+
+    h_high.SetName(hName+'_fit_high')
+    h_low.SetName(hName+'_fit_low')
+
+    class_name = h_high.ClassName()
+    if 'TH1' in class_name:
+        h = concat([h_low, h_high], hName, hName+'_fit')
+        hists.extend([h, h_high, h_low])
+    elif 'TH2' in class_name or 'TH3' in class_name:
+        h_high_1D = unroll(h_high, hName+'_fit_high_1D')
+        h_low_1D  = unroll(h_low,  hName+'_fit_low_1D')
+        hists.extend([h_high, h_low, h_high_1D, h_low_1D])
+
+    return hists
+
+
+def write_hists(fOut, hists):
+    hist_names = [h.GetName() for h in hists]
+    LOGGER.log(INSPECT, 'Saving: \n\t'+'\n\t'.join(hist_names))
+    
+    import ROOT
+    f = ROOT.TFile(str(fOut), 'RECREATE')
+    for hist in hists: hist.Write()
+    f.Close()
+    LOGGER.info(f'Saved histograms in {fOut}')
+
+    return None
 
 
 
@@ -74,100 +116,51 @@ processes = get_process_dict(
 ### EXECUTION FUNCTION ###
 ##########################
 
-def run(cats: str,
-        sels: str,
-        ) -> None:
+def main() -> None:
     """Process measurement histograms: split by BDT score and combine channels.
 
-    For each category and selection, this function:
+    For each selection, this function:
     1. Loads preprocessed histograms from measurement stage
     2. Splits histograms into high/low BDT score control regions (signal vs background enriched)
     3. Combines channels and applies cross-section scaling
     4. Saves processed histograms for combine/fit stages
 
-    Args:
-        cats: List of decay categories to process
-        sels: List of selection strategies
-
     Returns:
         None (writes processed histograms to HIST_PROC directories)
     """
 
-    # Process each final state category
-    for cat in cats:
-        LOGGER.info(f'Processing histograms for {cat}')
-        inDir = loc.get('HIST_RAW', cat, ecm)
+    # Process each selection strategy
+    for sel in sels:
+        LOGGER.info(f'Processing histograms for {sel}')
 
-        # Histograms to process for BDT training/measurement
-        hNames = ['zll_recoil_m', 'zll_recoil_m_tot'] if cat in ['ee', 'mumu'] else ['zqq_recoil_m', 'zqq_recoil_m_tot', 'zqq_m_recoil_m_mva', 'zqq_m_recoil_m_old_mva']
-        samples = get_process_list(cat, ecm).keys()
+        outputDir = loc.get('HIST_PROC', cat, ecm, sel)
+        outputDir.mkdir(exist_ok=True, parents=True)
 
-        # Process each selection strategy
-        for sel in sels:
-            LOGGER.info(f'Processing histograms for {sel}')
+        # Filter samples to only those that exist for this selection
+        existing_samples = [s for s in samples if (inputdir / f'{s}_{sel}_histo.root').exists()]
+        if not existing_samples:
+            LOGGER.warning(f'No sample found for {sel} in {cat}')
+            continue
 
-            outDir = loc.get('HIST_PROC', cat, ecm, sel)
-            mkdir(outDir)
+        # Process each sample
+        for sample in existing_samples:
+            LOGGER.debug(f'Processing {sample}')
+            hists, has_valid_hist = [], False
+            for hName in hNames:
+                process_hist(hName, hists, sample, sel)
+                has_valid_hist = True
 
-            # Define histogram name suffixes for control regions and combined
-            suffix_high, suffix_low = f'_{sel}_high_histo', f'_{sel}_low_histo'
-            suffix_base = f'_{sel}_histo'
-
-            # Filter samples to only those that exist for this selection
-            existing_samples = []
-            for sample in samples:
-                if os.path.exists(f'{inDir}/{sample}{suffix_base}.root'):
-                    existing_samples.append(sample)
-
-            if not existing_samples:
-                LOGGER.warning(f'No sample found for {sel} in {cat}')
+            # Skip sample if no valid histograms found
+            if not has_valid_hist:
+                LOGGER.warning(f'No valid histogram found for {sample}, skipping file creation')
                 continue
 
-            # Process each sample
-            for sample in existing_samples:
-                LOGGER.debug(f'Processing {sample}')
-                hists = []
-                has_valid_hist = False
-                for hName in hNames:
+            # Write histograms to ROOT file
+            fOut = outputDir / f'{sample}.root'
+            write_hists(fOut, hists)
 
-                    # Retrieve high and low region histograms with optional scaling
-                    if 'mva' in hName:
-                        h_high = get_hist(hName+'_high', sample, processes, inDir, suffix_high, 1, proc_scales)
-                        h_low  = get_hist(hName+'_low',  sample, processes, inDir, suffix_low,  1, proc_scales)
-                    else:
-                        h_high = get_hist(hName, sample, processes, inDir, suffix_high, 1, proc_scales)
-                        h_low  = get_hist(hName, sample, processes, inDir, suffix_low,  1, proc_scales)
+    return None
 
-                    if h_high is None or h_low is None:
-                        continue
-
-                    # Rename histograms to denote region
-                    h_high.SetName(hName+'_fit_high')
-                    h_low.SetName(hName+'_fit_low')
-
-                    has_valid_hist = True
-
-                    # Concatenate high and low region histograms
-                    if 'TH1' in h_high.ClassName():
-                        h = concat([h_low, h_high], hName, hName+'_fit')
-                        hists.extend([h, h_high, h_low])
-                    elif 'TH2' in h_high.ClassName() or 'TH3' in h_high.ClassName():
-                        h_high_1D = unroll(h_high, hName+'_fit_high_1D')
-                        h_low_1D  = unroll(h_low,  hName+'_fit_low_1D')
-                        hists.extend([h_high, h_low, h_high_1D, h_low_1D])
-
-                # Skip sample if no valid histograms found
-                if not has_valid_hist:
-                    LOGGER.warning(f'No valid histogram found for {sample}, skipping file creation')
-                    continue
-
-                # Write histograms to ROOT file
-                fOut = os.path.join(outDir, sample+'.root')
-                f = TFile(fOut, 'RECREATE')
-                for hist in hists:
-                    hist.Write()
-                f.Close()
-                LOGGER.info(f'Saved histograms in {fOut}')
 
 
 ######################
@@ -177,7 +170,7 @@ def run(cats: str,
 if __name__=='__main__':
     try:
         # Run histogram processing pipeline
-        run(cats, sels)
+        main()
     except KeyboardInterrupt:
         pass  # Do not show Traceback when doing keyboard interrupt
     except Exception:
