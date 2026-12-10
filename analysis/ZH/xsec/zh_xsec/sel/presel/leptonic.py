@@ -237,7 +237,7 @@ def define_systs(df: 'ROOT.ROOT.RDataFrame',
 
     for scl in ['_scaleUp', '_scaleDw']:
         df = df.Define(f'hbuilder{scl}', f'FCCAnalyses::resonanceBuilder_mass_recoil(125, 91.2, 0.4, {ecm}, false)'
-                       'leps_scaleUp, MCRecoAssociations0, MCRecoAssociations1, ReconstructedParticles, Particle, Particle0, Particle1')
+                       '(leps_scaleUp, MCRecoAssociations0, MCRecoAssociations1, ReconstructedParticles, Particle, Particle0, Particle1)')
         df = df.Define(f'hll{scl}',      'Vec_rp{hbuilder'f'{scl}''[0]}')
         df = df.Define(f'hll_leps{scl}', 'Vec_rp{hbuilder'f'{scl}''[1],hbuilder'f'{scl}''[2]}')
         df = df.Define(f'hll_m{scl}',    f'FCCAnalyses::ReconstructedParticle::get_mass(hll{scl})[0]')
@@ -251,11 +251,11 @@ def define_systs(df: 'ROOT.ROOT.RDataFrame',
         df = df.Define(f'zll_recoil{scl}',   f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm})(zll{scl})')
 
     if cat == 'ee':
-        df = df.Define('zll_recoil_m_SCALE_ELUp',   'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scalueUp)[0]')
-        df = df.Define('zll_recoil_m_SCALE_ELDown', 'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scalueDw)[0]')
+        df = df.Define('zll_recoil_m_SCALE_ELUp',   'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scaleUp)[0]')
+        df = df.Define('zll_recoil_m_SCALE_ELDown', 'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scaleDw)[0]')
     elif cat == 'mumu':
-        df = df.Define('zll_recoil_m_SCALE_MUUp',   'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scalueUp)[0]')
-        df = df.Define('zll_recoil_m_SCALE_MUDown', 'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scalueDw)[0]')
+        df = df.Define('zll_recoil_m_SCALE_MUUp',   'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scaleUp)[0]')
+        df = df.Define('zll_recoil_m_SCALE_MUDown', 'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scaleDw)[0]')
     else:
         raise ValueError(f'{cat = } not supported, choose between [ee, mumu, qq]')
 
@@ -410,7 +410,7 @@ def presel_ll(df: 'ROOT.ROOT.RDataFrame',
     df = Z_kinematics(df, ecm)
     df = lead_sublead_properties(df)
     df = additional_variables(df, ecm)
-    # df = define_systs(df, cat, ecm, dataset)
+    df = define_systs(df, cat, ecm)
 
 
 
@@ -473,9 +473,9 @@ branch_list_ll = [
 def get_systs_list(cat: str) -> list[str]:
     systs = [f'zll_recoil_m_{x}{y}' for x in ['sqrts'] for y in ['Up', 'Down']]
     if cat == 'ee':
-        systs.extend(['zll_recoil_m_SCALE_ELUP', 'zll_recoil_m_SCALE_ELDown'])
+        systs.extend(['zll_recoil_m_SCALE_ELUp', 'zll_recoil_m_SCALE_ELDown'])
     elif cat == 'mumu':
-        systs.extend(['zll_recoil_m_SCALE_MUUP', 'zll_recoil_m_SCALE_MUDown'])
+        systs.extend(['zll_recoil_m_SCALE_MUUp', 'zll_recoil_m_SCALE_MUDown'])
     else:
         raise ValueError(f'{cat = } not supported, choose between [ee, mumu, qq]')
     return systs

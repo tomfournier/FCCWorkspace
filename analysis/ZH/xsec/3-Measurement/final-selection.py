@@ -28,6 +28,7 @@ from zh_xsec.userConfig import loc
 from zh_xsec.func.bdt   import def_bdt, make_high_low
 from zh_xsec.sel.final.leptonic import Baseline_cut_ll, histos_ll, custom_hists_ll
 from zh_xsec.sel.final.hadronic import Baseline_cut_qq, histos_qq, custom_hists_qq
+from zh_xsec.sel.presel.leptonic import get_systs_list
 from samples import get_process_list, get_include, get_exclude
 from utilities import has_events
 
@@ -147,7 +148,14 @@ LOGGER.info('Using:\n\t' + '\n\t'.join(['{}: {}'.format(f'{sel:<{length}}', cut)
 customHists = custom_hists_ll if cat in ['ee', 'mumu'] else custom_hists_qq
 
 # Output histogram definitions (name, title, binning)
-histoList = histos_ll if cat in ['ee', 'mumu'] else histos_qq
+histoList = dict(histos_ll) if cat in ['ee', 'mumu'] else dict(histos_qq)
+
+# Histogrammes des variations systématiques (même binning que zll_recoil_m)
+if cat in ['ee', 'mumu']:
+    for syst in get_systs_list(cat):
+        histoList[syst] = {'name': syst, 'title': 'm_{recoil} [GeV]',
+                           'bin': 200, 'xmin': 100, 'xmax': 150}
+
 histoList['BDTscore'] = {'name':'BDTscore', 'title':'BDT score', 'bin':1000,'xmin':0,'xmax':1}
 
 if cat == 'qq':
@@ -164,4 +172,3 @@ if cat == 'qq':
     mrec_lim = (50, 100, 150) if ecm==240 else (100, 100, 200)
     histoList['zqq_m_recoil_m_old_mva_high'] = {'cols':['zqq_recoil_m', 'zqq_m', 'BDTscore'], 'bins':[mrec_lim, mqq_lim, bdt_high]}
     histoList['zqq_m_recoil_m_old_mva_low']  = {'cols':['zqq_recoil_m', 'zqq_m', 'BDTscore'], 'bins':[mrec_lim, mqq_lim, bdt_low]}
-
