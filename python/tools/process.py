@@ -249,8 +249,7 @@ def getMetaInfo(
 def get_hist(
     hName: str,
     proc: str,
-    processes: dict[str, list[str]],
-    inDir: str,
+    inputdir: str,
     suffix: str = '',
     rebin: int = 1,
     proc_scales: dict[str, float] = {}
@@ -273,7 +272,7 @@ def get_hist(
     '''
     import ROOT
 
-    fpath = os.path.join(inDir, f'{proc}{suffix}.root')
+    fpath = os.path.join(inputdir, f'{proc}{suffix}.root')
     LOGGER.debug(f'Getting {hName} from {fpath}')
 
     # Verify input file exists
@@ -309,10 +308,10 @@ def get_hist(
         else:                      h.Rebin(rebin)
 
     if scale != 1.0: h.Scale(scale)
+    if proc in proc_scales and proc_scales[proc] != 1:
+        h.Scale(proc_scales[proc])
 
     f.Close()
-
-    h = proc_scale(h, proc, processes, proc_scales=proc_scales)
     return h
 
 

@@ -38,7 +38,7 @@ from datacard import do_combine
 ### SETUP CONFIG SETTINGS ###
 #############################
 
-cats, ecms, sels = arg.cats.split('-'), arg.ecms.split('-'), arg.sels.split('-')
+cat, ecm, sels = arg.cat, arg.ecm, arg.sels.split('-')
 
 mc_stats = arg.mc_stats    # Include MC statistical uncertainties (default: False, assume Poisson)
 rebin    = arg.rebin       # Histogram rebinning factor (1 = no rebinning)
@@ -46,25 +46,20 @@ intLumi  = arg.intLumi     # Luminosity scaling factor for normalization
 scales = {}                # Re-scale histograms (value per process)
 only_asimov = False        # Apply scales only to asimov histograms
 
-sig_procs_dict = {
-    '240': get_process_dict(['ZH'], 240, h_decays=H_DECAYS_FIT),
-    '365': get_process_dict(['ZH'], 365, h_decays=H_DECAYS_FIT),
-}
-bkg_procs_dict = {
-    '240':{'*':  get_process_dict(['ZZ', 'WW', 'Zgamma', 'Rare'],       240)},
-    '365':{'*':  get_process_dict(['ZZ', 'WW', 'Zgamma', 'Rare'],       365),
-           'qq': get_process_dict(['ZZ', 'WW', 'Zgamma', 'Rare', 'tt'], 365)}
-}
+sigs = ['ZH']
+bkgs = ['ZZ', 'WW', 'Zgamma', 'Rare'] + (['tt'] if cat=='qq' and ecm==365 else [])
 
-hist_names_dict = {
-    'lep': ['zll_recoil_m_fit_high', 'zll_recoil_m_fit_low'],
-    'had': ['zqq_m_recoil_m_mva_fit_high_1D', 'zqq_m_recoil_m_mva_fit_low_1D']
-}
-# Category identifier
-cat_template: dict[str, list[str]] = {
-    'lep': ['z_cat_high', 'z_cat_low'],
-    'had': ['z_cat_high', 'z_cat_low']
-}
+sig_procs = get_process_dict(sigs, ecm, h_decays=H_DECAYS_FIT)
+bkg_procs = get_process_dict(bkgs, ecm)
+
+categories = [f'z_{cat}_high', f'z_{cat}_low']
+hist_names = ['zqq_m_recoil_m_mva_fit_high_1D', 'zqq_m_recoil_m_mva_fit_low_1D'] if cat=='qq' else \
+    ['zll_recoil_m_fit_high', 'zll_recoil_m_fit_low']
+
+# Define systematic uncertainties
+# (1% log-normal normalization, uncorrelated)
+systs = {f'{proc}_norm': {'type':'lnN', 'value':1.01, 'procs':[proc]} for proc in bkg_procs.keys()}
+systs_procs = {}
 
 
 
@@ -73,28 +68,12 @@ cat_template: dict[str, list[str]] = {
 ##########################
 
 def main() -> None:
-    for ecm in ecms:
-        sig_procs = sig_procs_dict.get(ecm, {})
-        if not sig_procs: LOGGER.warning('sig_procs is an empty dictionary')
-        
-        luminosity = intLumi / (10.8 if ecm=='240' else 3.12) if arg.rescale else intLumi
-        for cat in cats:
-            bkg_procs = bkg_procs_dict[ecm].get(cat, bkg_procs_dict[ecm]['*'])
-            if not bkg_procs: LOGGER.warning('bkg_procs is an empty dictionary')
-            
-            categories = [c.replace('cat', cat) for c in cat_template['had' if cat=='qq' else 'lep']]
-            hist_names = hist_names_dict['had' if cat=='qq' else 'lep']
+    for sel in sels:
+        inputDir  = loc.get('HIST_PROC', cat, ecm, sel)
+        outputDir = loc.get('FIT_CARD',  cat, ecm, sel)
 
-            # Define systematic uncertainties
-            # (1% log-normal normalization, uncorrelated)
-            systs = {f'{proc}_norm': {'type':'lnN', 'value':1.01, 'procs':[proc]} for proc in bkg_procs.keys()}
-            systs_procs = {}
-            for sel in sels:
-                inputDir  = loc.get('HIST_PROC', cat, ecm, sel)
-                outputDir = loc.get('FIT_CARD',  cat, ecm, sel)
-
-                do_combine(inputDir, outputDir, hist_names, categories, sig_procs, bkg_procs, systs,
-                           systs_procs, rebin, luminosity, scales, only_asimov, mc_stats)
+        do_combine(inputDir, outputDir, hist_names, categories, sig_procs, bkg_procs, systs,
+                   systs_procs, rebin, intLumi, scales, only_asimov, mc_stats)
     return None
 
 

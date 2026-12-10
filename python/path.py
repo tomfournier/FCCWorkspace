@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import os
-
 from typing import Type
 from pathlib import Path
 
@@ -84,6 +82,7 @@ class LocPath(str):
             parents: Create missing parent directories when true.
             mode: Permission bits for the created directory.
         """
+        import os
         if parents:
             os.makedirs(self, mode=mode, exist_ok=exist_ok)
         else:
@@ -93,7 +92,11 @@ class LocPath(str):
                 if not exist_ok or not os.path.isdir(self):
                     raise
 
-        return None
+        return 
+
+    def exists(self) -> bool:
+        import os
+        return os.path.exists()
 
 
 
