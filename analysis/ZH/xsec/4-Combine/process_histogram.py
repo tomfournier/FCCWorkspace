@@ -13,6 +13,7 @@ t = time()
 ### ARGUMENT PARSING ###
 ########################
 
+from constants import Z_DECAYS
 from parsing import set_log
 from zh_xsec.parsing import create_parser
 from logger import INSPECT, get_logger
@@ -33,6 +34,7 @@ LOGGER = get_logger(__name__)
 from zh_xsec.userConfig import loc
 loc.set_default_type('Path')
 from samples import H_DECAYS_ALL, get_process_dict, get_process_list
+from zh_xsec.sel.presel.leptonic import get_systs_list
 from tools.process import get_hist, concat, unroll
 
 
@@ -48,6 +50,12 @@ inputdir = loc.get('HIST_RAW', cat, ecm)
 
 samples = list(get_process_list(cat, ecm).keys())
 hNames = ['zll_recoil_m', 'zll_recoil_m_tot'] if cat in ['ee', 'mumu'] else ['zqq_recoil_m', 'zqq_recoil_m_tot', 'zqq_m_recoil_m_mva', 'zqq_m_recoil_m_old_mva']
+
+# √s and Leptons-scale Variation
+hNames += get_systs_list(cat) if cat in ['ee', 'mumu'] else []
+# Adding BES Samples
+
+
 
 # Define cross-section scaling factors based on polarization or luminosity
 # Used to rescale histograms to match different beam configurations
@@ -73,7 +81,6 @@ if proc_scales!={}:
 
 def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
     high, low = ('_high', '_low') if 'mva' in hName else ('', '')
-
     suffix_high, suffix_low = f'_{sel}_high_histo', f'_{sel}_low_histo'
 
     # Retrieve high and low region histograms with optional scaling
@@ -86,16 +93,21 @@ def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
     h_high.SetName(hName+'_fit_high')
     h_low.SetName(hName+'_fit_low')
 
-    class_name = h_high.ClassName()
+    class_name, h_list = h_high.ClassName(), []
     if 'TH1' in class_name:
         h = concat([h_low, h_high], hName, hName+'_fit')
-        hists.extend([h, h_high, h_low])
+        h_list.extend([h, h_high, h_low])
     elif 'TH2' in class_name or 'TH3' in class_name:
         h_high_1D = unroll(h_high, hName+'_fit_high_1D')
         h_low_1D  = unroll(h_low,  hName+'_fit_low_1D')
-        hists.extend([h_high, h_low, h_high_1D, h_low_1D])
+        h_list.extend([h_high, h_low, h_high_1D, h_low_1D])
 
-    return hists
+    if 'BES' in proc:
+        for h_BES in h_list:
+            h_suffix = '_BESUp' if 'higher' in proc else '_BESDown'
+            h_BES.SetMame(h_BES.GetName()+h_suffix)
+
+    return hists.extend(h_list)
 
 
 def write_hists(fOut, hists):
