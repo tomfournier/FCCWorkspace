@@ -126,8 +126,8 @@ else:
     cutList['Baseline']      = Baseline
     cutList['Baseline_miss'] = Baseline_miss
     cutList['Baseline_sep']  = Baseline + f' && ((visibleEnergy > {E_vis}) || (visibleEnergy < {E_vis} && cosTheta_miss < {theta_miss}))'
-    cutList['Baseline_vis']  = Baseline + f' &&   visibleEnergy > {E_vis}',
-    cutList['Baseline_inv']  = Baseline + f' &&   visibleEnergy < {E_vis}',
+    cutList['Baseline_vis']  = Baseline + f' &&   visibleEnergy > {E_vis}'
+    cutList['Baseline_inv']  = Baseline + f' &&   visibleEnergy < {E_vis}'
 
 
 # Select selection to process and split them into high/low BDT score regions
@@ -149,14 +149,12 @@ customHists = custom_hists_ll if cat in ['ee', 'mumu'] else custom_hists_qq
 
 # Output histogram definitions (name, title, binning)
 histoList = dict(histos_ll) if cat in ['ee', 'mumu'] else dict(histos_qq)
-
-# Histogrammes des variations systématiques (même binning que zll_recoil_m)
-if cat in ['ee', 'mumu']:
-    for syst in get_systs_list(cat):
-        histoList[syst] = {'name': syst, 'title': 'm_{recoil} [GeV]',
-                           'bin': 200, 'xmin': 100, 'xmax': 150}
-
 histoList['BDTscore'] = {'name':'BDTscore', 'title':'BDT score', 'bin':1000,'xmin':0,'xmax':1}
+
+# Systematics histograms (same binning as zll_recoil_m)
+if cat in ['ee', 'mumu']:
+    histoList.update({s:        {'name': s, 'title': 'm_{recoil} [GeV]', 'bin': 200,  'xmin': 100, 'xmax': 150} for s in get_systs_list(cat)} |
+                     {s+'_tot': {'name': s, 'title': 'm_{recoil} [GeV]', 'bin': 1400, 'xmin': 0,   'xmax': 350} for s in get_systs_list(cat)})
 
 if cat == 'qq':
     # mW1 - mW2 plan histogram
