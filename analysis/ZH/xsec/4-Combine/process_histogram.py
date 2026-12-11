@@ -90,22 +90,21 @@ def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
     if h_high is None or h_low is None:
         return hists
 
-    h_high.SetName(hName+'_fit_high')
-    h_low.SetName(hName+'_fit_low')
+    base = 'zll_recoil_m'  # TODO: Adapt it to the hadronic channel and general histo names
+    sfx = hName.removeprefix(base) or \
+        ('_BESUp' if 'higher' in proc else ('_BESDown' if 'lower' in proc else ''))
+
+    h_high.SetName(f'{base}_fit_high{sfx}')
+    h_low.SetName(f'{base}_fit_low{sfx}')
 
     class_name, h_list = h_high.ClassName(), []
     if 'TH1' in class_name:
-        h = concat([h_low, h_high], hName, hName+'_fit')
+        h = concat([h_low, h_high], hName, f'{base}_fit{sfx}')
         h_list.extend([h, h_high, h_low])
     elif 'TH2' in class_name or 'TH3' in class_name:
-        h_high_1D = unroll(h_high, hName+'_fit_high_1D')
-        h_low_1D  = unroll(h_low,  hName+'_fit_low_1D')
+        h_high_1D = unroll(h_high, f'{base}_fit_high_1D{sfx}')
+        h_low_1D  = unroll(h_low,  f'{base}_fit_low_1D{sfx}')
         h_list.extend([h_high, h_low, h_high_1D, h_low_1D])
-
-    if 'BES' in proc:
-        for h_BES in h_list:
-            h_suffix = '_BESUp' if 'higher' in proc else '_BESDown'
-            h_BES.SetMame(h_BES.GetName()+h_suffix)
 
     return hists.extend(h_list)
 
