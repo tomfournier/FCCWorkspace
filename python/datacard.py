@@ -73,7 +73,7 @@ def datacard_txt(
         'jmax *',  # Number of processes minus 1
         'kmax *',  # Number of systematics
         sep,
-        f'shapes *        * datacard{suffix}.root $CHANNEL_$PROCESS $CHANNEL_$PROCESS_$SYSTEMATICS',
+        f'shapes *        * datacard{suffix}.root $CHANNEL_$PROCESS $CHANNEL_$PROCESS_$SYSTEMATIC',
         f'shapes data_obs * datacard{suffix}.root $CHANNEL_asimov',
         sep,
         f'bin                        {cats_str}',    # Bin names

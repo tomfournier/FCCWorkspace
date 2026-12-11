@@ -27,7 +27,7 @@ LOGGER = get_logger(__name__)
 ##########################################################
 
 from zh_xsec.userConfig import loc
-from constants import H_DECAYS_FIT
+from constants import Z_DECAYS, H_DECAYS_FIT
 from samples import get_process_dict
 from tools.utils import timer
 from datacard import do_combine
@@ -61,7 +61,13 @@ hist_names = ['zqq_m_recoil_m_mva_fit_high_1D', 'zqq_m_recoil_m_mva_fit_low_1D']
 systs = {f'{proc}_norm': {'type':'lnN', 'value':1.01, 'procs':[proc]} for proc in bkg_procs.keys()}
 systs_procs = {}
 
-
+# Shape systematics for the leptonic channels: sqrt(s), lepton scale and BES
+if cat in ['ee', 'mumu']:
+    lep                = 'SCALE_EL' if cat=='ee' else 'SCALE_MU'
+    systs             |= {s: {'type':'shape', 'value':1, 'procs':sigs}                  for s in ['sqrts', lep, 'BES']}
+    systs_procs        = {s: {'*':{'processes':sig_procs}, 'procs':sigs}                for s in ['sqrts', lep]}
+    systs_procs['BES'] = {'Up':   {'processes':[f'wzp6_ee_{z}H_BES-higher-1pc_ecm{ecm}' for z in Z_DECAYS], 'procs':sigs},
+                          'Down': {'processes':[f'wzp6_ee_{z}H_BES-lower-1pc_ecm{ecm}'  for z in Z_DECAYS], 'procs':sigs}, 'procs':sigs}
 
 ##########################
 ### EXECUTION FUNCTION ###

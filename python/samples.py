@@ -260,6 +260,8 @@ def get_process_list(
             raise ValueError(f'{cat} is not a valid category. Use [ee, mumu, qq].')
     else:
         sigs = [f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in z_decays for y in h_decays]
+        if cat in ['ee', 'mumu']:
+            sigs += [f'wzp6_ee_{x}H_BES-{ud}-1pc_ecm{ecm}' for x in Z_DECAYS for ud in ['higher', 'lower']]
 
     small, middle, big = ((5, 5, 10) if batch else (1, 5, 10)) if train else ((5, 20, 30) if batch else (1, 5, 10))
     common = {f'p8_ee_ZZ_ecm{ecm}': {'nmax': 25e6 if cat == 'qq' else None, 'nb': middle}}

@@ -13,6 +13,7 @@ t = time()
 ### ARGUMENT PARSING ###
 ########################
 
+from constants import Z_DECAYS
 from parsing import set_log
 from zh_xsec.parsing import create_parser
 from logger import INSPECT, get_logger
@@ -33,6 +34,7 @@ LOGGER = get_logger(__name__)
 from zh_xsec.userConfig import loc
 loc.set_default_type('Path')
 from samples import H_DECAYS_ALL, get_process_dict, get_process_list
+from zh_xsec.sel.presel.leptonic import get_systs_list
 from tools.process import get_hist, concat, unroll
 
 
@@ -48,6 +50,12 @@ inputdir = loc.get('HIST_RAW', cat, ecm)
 
 samples = list(get_process_list(cat, ecm).keys())
 hNames = ['zll_recoil_m', 'zll_recoil_m_tot'] if cat in ['ee', 'mumu'] else ['zqq_recoil_m', 'zqq_recoil_m_tot', 'zqq_m_recoil_m_mva', 'zqq_m_recoil_m_old_mva']
+
+# √s and Leptons-scale Variation
+hNames += get_systs_list(cat) if cat in ['ee', 'mumu'] else []
+# Adding BES Samples
+
+
 
 # Define cross-section scaling factors based on polarization or luminosity
 # Used to rescale histograms to match different beam configurations
@@ -73,7 +81,6 @@ if proc_scales!={}:
 
 def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
     high, low = ('_high', '_low') if 'mva' in hName else ('', '')
-
     suffix_high, suffix_low = f'_{sel}_high_histo', f'_{sel}_low_histo'
 
     # Retrieve high and low region histograms with optional scaling
@@ -83,19 +90,23 @@ def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
     if h_high is None or h_low is None:
         return hists
 
-    h_high.SetName(hName+'_fit_high')
-    h_low.SetName(hName+'_fit_low')
+    base = 'zll_recoil_m'  # TODO: Adapt it to the hadronic channel and general histo names
+    sfx = hName.removeprefix(base) or \
+        ('_BESUp' if 'higher' in proc else ('_BESDown' if 'lower' in proc else ''))
 
-    class_name = h_high.ClassName()
+    h_high.SetName(f'{base}_fit_high{sfx}')
+    h_low.SetName(f'{base}_fit_low{sfx}')
+
+    class_name, h_list = h_high.ClassName(), []
     if 'TH1' in class_name:
-        h = concat([h_low, h_high], hName, hName+'_fit')
-        hists.extend([h, h_high, h_low])
+        h = concat([h_low, h_high], hName, f'{base}_fit{sfx}')
+        h_list.extend([h, h_high, h_low])
     elif 'TH2' in class_name or 'TH3' in class_name:
-        h_high_1D = unroll(h_high, hName+'_fit_high_1D')
-        h_low_1D  = unroll(h_low,  hName+'_fit_low_1D')
-        hists.extend([h_high, h_low, h_high_1D, h_low_1D])
+        h_high_1D = unroll(h_high, f'{base}_fit_high_1D{sfx}')
+        h_low_1D  = unroll(h_low,  f'{base}_fit_low_1D{sfx}')
+        h_list.extend([h_high, h_low, h_high_1D, h_low_1D])
 
-    return hists
+    return hists.extend(h_list)
 
 
 def write_hists(fOut, hists):
