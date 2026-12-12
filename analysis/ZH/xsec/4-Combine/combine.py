@@ -64,7 +64,7 @@ systs = {f'{proc}_norm': {'type': 'lnN', 'value': 1.01, 'procs': [proc]} for pro
 systs_procs = {}
 lep = 'SCALE_EL' if cat=='ee' else ('SCALE_MU' if cat=='mumu' else 'JES')
 if cat in ['ee', 'mumu']:
-    systs      |= {s: {'type': 'shape', 'value': 1,  'procs': sigs} for s in ['BES', 'sqrts', lep]}
+    systs      |= {s: {'type': 'shape', 'value': 1,  'procs': sigs} for s in ['sqrts', lep, 'BES']}
     systs_procs = {s: {'*':{'processes': sig_procs}, 'procs': sigs} for s in ['sqrts', lep]}
     systs_procs.update({
         'BES': {'Up':   {'processes':[f'wzp6_ee_{z}H_BES-higher-1pc_ecm{ecm}' for z in Z_DECAYS], 'procs':sigs},

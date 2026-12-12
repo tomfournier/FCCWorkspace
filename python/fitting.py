@@ -9,7 +9,6 @@ import matplotlib.pyplot as plt
 
 from pathlib import Path
 from scipy.interpolate import UnivariateSpline
-from scipy.optimize import brentq
 
 from logger import get_logger, INSPECT, INSP_DBG
 
@@ -217,8 +216,15 @@ def save_results(
     msg = 'Results successfully extracted:'
     for param, res in results.items():
         precision = 6 if param == 'r' else 2
-        msg += f'\n\t{param} = {res["best_fit"]:.{precision}f} +/- {res["err"]:.{precision}f}' if print_result else ''
-        if param == 'r': unc_msg += f'Uncertainty obtained on ZH cross-section: {res["err"]:.2%}'
+        err_hi, err_lo = f'{res["err_hi"]:.{precision}f}', f'{res["err_lo"]:.{precision}f}'
+        if err_hi == err_lo: err_msg = f'+/- {err_hi}'
+        else:       err_msg = f'+{err_hi} / -{err_lo}'
+        msg += f'\n\t{param} = {res["best_fit"]:.{precision}f} {err_msg}' if print_result else ''
+        if param == 'r':
+            err_hi_pct, err_lo_pct = f'{res["err_hi"]:.2%}', f'{res["err_lo"]:.2%}'
+            if err_hi_pct == err_lo_pct: err_msg = err_hi_pct
+            else:    err_msg = f'+{err_hi_pct} / -{err_lo_pct}'
+            unc_msg += f'Uncertainty obtained on ZH cross-section: ' + err_msg
     LOGGER.info(msg)
     if unc_msg and print_result: LOGGER.info(unc_msg)
     out_file = Path(outDir) / f'results{target}.json'
@@ -281,16 +287,20 @@ def read_tree_data(
 
     LOGGER.log(INSPECT, f'Found {len(x_data)} point in {input_file}')
 
-    # Sort by x and remove near-duplicate x values without combining columns.
-    order = np.argsort(x_data)
-    x_data, y_data = x_data[order], y_data[order]
-    keep = np.diff(x_data, prepend=-np.inf) > 1e-8
-    x_data, y_data = x_data[keep], y_data[keep]
-    LOGGER.log(INSPECT, f'Removed {len(order)-len(x_data)} duplicate, {len(x_data)} points remaining')
+    valid = np.isfinite(x_data) & np.isfinite(y_data) & (y_data < 2 * 9999)
+    x_data, y_data = x_data[valid], y_data[valid]
+    if len(x_data):
+        order = np.argsort(x_data)
+        x_data, y_data = x_data[order], y_data[order]
+        group_starts = np.r_[0, np.flatnonzero(np.diff(x_data) > 1e-8) + 1]
+        y_min = np.minimum.reduceat(y_data, group_starts)
+        LOGGER.log(INSPECT, f'Removed {len(x_data)-len(group_starts)} duplicate, {len(group_starts)} points remaining')
+        x_data, y_data = x_data[group_starts], y_min
+    else:
+        LOGGER.log(INSPECT, 'Removed 0 duplicate, 0 points remaining')
 
-    finite = np.isfinite(y_data) & (y_data < 2 * 9999)
-    if np.any(finite):
-        y_data[finite] -= np.min(y_data[finite])
+    if len(y_data):
+        y_data -= np.min(y_data)
 
     # Remove points above y cutoff
     keep = y_data <= y_cut
@@ -302,38 +312,36 @@ def read_tree_data(
 
 def find_crossings(
         x_sorted: np.ndarray,
-        spl: UnivariateSpline,
+        y_sorted: np.ndarray,
         y_val: float | int,
-        tol: float | int = 1e-4
+        bestfit: float
          ) -> list[dict[str, float | int]]:
     """
-    Find crossing intervals of spline at given y value using a bracketed root finder.
-    Returns list of dicts with 'lo', 'hi' boundaries of each confidence interval.
-    tol is the absolute x-coordinate tolerance used to refine each crossing.
+    Find the nearest linear crossing on either side of the best fit.
+    Returns a crossing interval with 'lo' and 'hi' boundaries.
     """
-    crossing_points = []
-    x_vals = np.linspace(x_sorted[0], x_sorted[-1], 1000)
-    y_vals = spl(x_vals)
+    left_crossings, right_crossings = [], []
+    for idx in range(len(x_sorted) - 1):
+        x1, x2 = x_sorted[idx], x_sorted[idx + 1]
+        y1, y2 = y_sorted[idx], y_sorted[idx + 1]
+        if not (np.isfinite(y1) and np.isfinite(y2)) or y1 == y2:
+            continue
+        if (y1 - y_val) * (y2 - y_val) > 0:
+            continue
 
-    # Find regions where spline crosses y_val (sign changes)
-    diff = y_vals - y_val
-    sign_changes = np.where(np.diff(np.sign(diff)))[0]
+        crossing = x1 + (y_val - y1) * (x2 - x1) / (y2 - y1)
+        if crossing < bestfit:
+            left_crossings.append(crossing)
+        elif crossing > bestfit:
+            right_crossings.append(crossing)
 
-    # Refine each bracket with Brent's method rather than fixed-iteration bisection.
-    for idx in sign_changes:
-        crossing_points.append(brentq(lambda x: spl(x) - y_val, x_vals[idx], x_vals[idx + 1], xtol=tol))
+    if not left_crossings and not right_crossings:
+        return []
 
-    # Pair up consecutive crossings into intervals (left boundary, right boundary)
-    crossings = []
-    for i in range(0, len(crossing_points) - 1, 2):
-        crossings.append({'lo': crossing_points[i], 'hi': crossing_points[i + 1]})
-
-    # If odd number of crossings, pair the last one with itself (edge case)
-    if len(crossing_points) % 2 == 1:
-        last = crossing_points[-1]
-        crossings.append({'lo': last, 'hi': last})
-
-    return crossings
+    return [{
+        'lo': max(left_crossings) if left_crossings else bestfit,
+        'hi': min(right_crossings) if right_crossings else bestfit,
+    }]
 
 
 def _analyze_scan(
@@ -352,9 +360,9 @@ def _analyze_scan(
 
     zero_idx = np.flatnonzero(y == 0)
     bestfit = float(x[zero_idx[0]] if len(zero_idx) else x[np.argmin(y)])
-    spl = UnivariateSpline(x, y, k=3, s=0.01)
+    spl = UnivariateSpline(x, y, k=1, s=0)
     levels = (1.0, 4.0)
-    crossings = {level: find_crossings(x, spl, level) for level in levels}
+    crossings = {level: find_crossings(x, y, level, bestfit) for level in levels}
 
     def error_band(level: float) -> tuple[float, float]:
         for crossing in crossings[level]:
