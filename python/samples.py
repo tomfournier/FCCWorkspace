@@ -192,6 +192,17 @@ def get_bdt_modes(cat: str, ecm: int) -> dict[str, list[str]]:
     return modes
 
 
+def _omit_negative_n_max(processes: dict[str, dict]) -> dict[str, dict]:
+    return {
+        sample: {
+            key: value
+            for key, value in settings.items()
+            if key != 'n_max' or value is None or value >= 0
+        }
+        for sample, settings in processes.items()
+    }
+
+
 def get_process_list(
     cat: str,
     ecm: int,
@@ -323,9 +334,9 @@ def get_process_list(
                 raise ValueError(f'Cannot classify included sample {sample!r} as signal or background.')
 
     # Return requested subset
-    if onlysig: return process_sig
-    if onlybkg: return process_bkg
-    return {**process_sig, **process_bkg}
+    if onlysig: return _omit_negative_n_max(process_sig)
+    if onlybkg: return _omit_negative_n_max(process_bkg)
+    return _omit_negative_n_max({**process_sig, **process_bkg})
 
 
 def get_process_list_mass(
@@ -432,9 +443,9 @@ def get_process_list_mass(
                 raise ValueError(f'Cannot classify included sample {sample!r} as signal or background.')
 
     # Return requested subset
-    if onlysig: return process_sig
-    if onlybkg: return process_bkg
-    return {**process_sig, **process_bkg}
+    if onlysig: return _omit_negative_n_max(process_sig)
+    if onlybkg: return _omit_negative_n_max(process_bkg)
+    return _omit_negative_n_max({**process_sig, **process_bkg})
 
 
 def get_process_dict_mass(
