@@ -239,7 +239,9 @@ def datacard_root(
             source_procs = syst['processes']
             if isinstance(source_procs, str):
                 source_procs = [source_procs]
-            target_procs = systDict['procs']
+            target_procs = syst.get('procs', systDict.get('procs'))
+            if target_procs is None:
+                raise KeyError(f"Missing 'procs' for systematic {systName!r} ({direction})")
             if isinstance(target_procs, str):
                 target_procs = [target_procs]
 

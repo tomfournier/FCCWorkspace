@@ -218,7 +218,7 @@ if __name__=='__main__':
 
         if arg.only_diag: exit(0)
 
-        plot_args = update_namespace(arg, cat=None if (arg.lep or arg.combine) else arg.cat, ecm=str(arg.ecm),
+        plot_args = update_namespace(arg, cats=None if (arg.lep or arg.combine) else arg.cat, ecms=str(arg.ecm),
                                      sels=','.join(sorted(set(sels.values()))),
                                      y_cut=100, y_max=7, sig2=True, only1=arg.bias, timer=False)
         cmd = ['python', 'plots.py'] + get_extra_args(
