@@ -276,12 +276,13 @@ def get_process_list(
 
     small, middle, big = ((5, 5, 10) if batch else (1, 5, 10)) if train else ((5, 20, 30) if batch else (1, 5, 10))
     common = {f'p8_ee_ZZ_ecm{ecm}': {'nmax': 25e6 if cat == 'qq' else None, 'nb': middle}}
-    if cat == 'qq':
-        common.update({f'p8_ee_WW_ecm{ecm}': {'frac': 1, 'nb': big}})
-        if not train:
-            common.update({f'wzp6_ee_tautau_ecm{ecm}':    {'frac': 1, 'nb': small},
-                           f'wzp6_gaga_tautau_60_ecm{ecm}': {'frac': 1, 'nb': small},
-                           f'wzp6_ee_nuenueZ_ecm{ecm}':     {'frac': 1, 'nb': small}})
+    if not train:
+        common.update({
+            f'p8_ee_WW_ecm{ecm}':            {'frac': 1, 'nb': big},
+            f'wzp6_ee_tautau_ecm{ecm}':      {'frac': 1, 'nb': small},
+            f'wzp6_gaga_tautau_60_ecm{ecm}': {'frac': 1, 'nb': small},
+            f'wzp6_ee_nuenueZ_ecm{ecm}':     {'frac': 1, 'nb': small}
+        })
 
     category_specific: dict[str, dict[str, float | int]] = {
         'ee': {
