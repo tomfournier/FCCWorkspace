@@ -34,7 +34,6 @@ LOGGER = get_logger(__name__)
 from zh_xsec.userConfig import loc
 loc.set_default_type('Path')
 from samples import H_DECAYS_ALL, get_process_dict, get_process_list
-from zh_xsec.sel.presel.leptonic import get_systs_list
 from tools.process import get_hist, concat, unroll
 
 
@@ -49,13 +48,16 @@ cat, ecm, sels = arg.cat, arg.ecm, arg.sels.split('-')
 inputdir = loc.get('HIST_RAW', cat, ecm)
 
 samples = list(get_process_list(cat, ecm).keys())
-hNames = ['zll_recoil_m', 'zll_recoil_m_tot'] if cat in ['ee', 'mumu'] else ['zqq_recoil_m', 'zqq_recoil_m_tot', 'zqq_m_recoil_m_mva', 'zqq_m_recoil_m_old_mva']
+hNames = ['zll_recoil_m', 'zll_recoil_m_tot'] if cat in ['ee', 'mumu'] else \
+    ['zqq_recoil_m', 'zqq_recoil_m_tot', 'zqq_m_recoil_m_mva', 'zqq_m_recoil_m_old_mva']
 
-# √s and Leptons-scale Variation
-hNames += get_systs_list(cat) if cat in ['ee', 'mumu'] else []
-# Adding BES Samples
-
-
+# c.o.m and lepton momentum scale variation
+# No suffix for BES, special sample for this systematic
+systematics = {
+    'ee':   ['sqrts', 'SCALE_EL'],
+    'mumu': ['sqrts', 'SCALE_MU'],
+    'qq':   ['sqrts', 'JES', 'JER']
+}[cat]
 
 # Define cross-section scaling factors based on polarization or luminosity
 # Used to rescale histograms to match different beam configurations
@@ -65,10 +67,9 @@ elif arg.polL:     # Left-handed polarization
     scales = {'ZH': 1.554, 'WW': 2.166, 'ZZ': 1.330, 'Zgamma': 1.263}
 elif arg.polR:     # Right-handed polarization
     scales = {'ZH': 1.047, 'WW': 0.219, 'ZZ': 1.011, 'Zgamma': 1.018}
-else:              # No scaling
-    scales = {}
+else: scales = {}  # No scaling
 
-processes   = get_process_dict(None, ecm, H_decays=H_DECAYS_ALL)
+processes   = get_process_dict(None, ecm, h_decays=H_DECAYS_ALL)
 proc_scales = {sample:scale for process, scale in scales.items() for sample in processes.get(process, ())}
 if proc_scales!={}:
     LOGGER.info('Rescaling histograms to alternative cross-sections')
@@ -83,30 +84,48 @@ def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
     high, low = ('_high', '_low') if 'mva' in hName else ('', '')
     suffix_high, suffix_low = f'_{sel}_high_histo', f'_{sel}_low_histo'
 
-    # Retrieve high and low region histograms with optional scaling
-    h_high = get_hist(hName+high, proc, inputdir, suffix_high, 1, proc_scales)
-    h_low  = get_hist(hName+low,  proc, inputdir, suffix_low,  1, proc_scales)
 
-    if h_high is None or h_low is None:
-        return hists
+    # BES uses the nominal histogram from its dedicated sample
+    if 'BES-higher' in proc:
+        variations = [('', '_BESUp')]
+    elif 'BES-lower' in proc:
+        variations = [('', '_BESDown')]
+    else:
+        variations = [('', '')] + [
+            (f'_{syst}{direction}', f'_{syst}{direction}')
+            for syst in systematics for direction in ('Up', 'Down')
+        ]
 
-    base = 'zll_recoil_m'  # TODO: Adapt it to the hadronic channel and general histo names
-    sfx = hName.removeprefix(base) or \
-        ('_BESUp' if 'higher' in proc else ('_BESDown' if 'lower' in proc else ''))
+    for input_sfx, hist_sfx in variations:
+        input_names = [(hName + input_sfx + high, hName + input_sfx + low)] + \
+            ([(hName + high + input_sfx, hName + low + input_sfx)] if 'mva' in hName else [])
 
-    h_high.SetName(f'{base}_fit_high{sfx}')
-    h_low.SetName(f'{base}_fit_low{sfx}')
+        h_high = h_low = None
+        for high_name, low_name in input_names:
+            h_high = get_hist(high_name, proc, inputdir, suffix_high, 1, proc_scales)
+            h_low  = get_hist(low_name,  proc, inputdir, suffix_low,  1, proc_scales)
+            if h_high is not None and h_low is not None:
+                break
 
-    class_name, h_list = h_high.ClassName(), []
-    if 'TH1' in class_name:
-        h = concat([h_low, h_high], hName, f'{base}_fit{sfx}')
-        h_list.extend([h, h_high, h_low])
-    elif 'TH2' in class_name or 'TH3' in class_name:
-        h_high_1D = unroll(h_high, f'{base}_fit_high_1D{sfx}')
-        h_low_1D  = unroll(h_low,  f'{base}_fit_low_1D{sfx}')
-        h_list.extend([h_high, h_low, h_high_1D, h_low_1D])
+        if h_high is None or h_low is None:
+            continue
 
-    return hists.extend(h_list)
+        h_high.SetName(f'{hName}_fit_high{hist_sfx}')
+        h_low.SetName(f'{hName}_fit_low{hist_sfx}')
+
+        class_name, h_list = h_high.ClassName(), []
+        if 'TH1' in class_name:
+            h = concat([h_low, h_high], hName, f'{hName}_fit{hist_sfx}')
+            h_list.extend([h, h_high, h_low])
+        elif 'TH2' in class_name or 'TH3' in class_name:
+            h_high.SetName(f'{hName}_fit_high_')
+            h_high_1D = unroll(h_high, f'{hName}_fit_high_1D{hist_sfx}')
+            h_low_1D  = unroll(h_low,  f'{hName}_fit_low_1D{hist_sfx}')
+            h_list.extend([h_high, h_low, h_high_1D, h_low_1D])
+
+        hists.extend(h_list)
+
+    return hists
 
 
 def write_hists(fOut, hists):
@@ -156,13 +175,13 @@ def main() -> None:
         # Process each sample
         for sample in existing_samples:
             LOGGER.debug(f'Processing {sample}')
-            hists, has_valid_hist = [], False
+            hists = []
             for hName in hNames:
+                LOGGER.debug(f'Processing histogram {hName}')
                 process_hist(hName, hists, sample, sel)
-                has_valid_hist = True
 
             # Skip sample if no valid histograms found
-            if not has_valid_hist:
+            if not hists:
                 LOGGER.warning(f'No valid histogram found for {sample}, skipping file creation')
                 continue
 

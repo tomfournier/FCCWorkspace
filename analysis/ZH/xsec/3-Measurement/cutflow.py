@@ -31,7 +31,7 @@ LOGGER = get_logger(__name__)
 from zh_xsec.userConfig import loc
 from tools.utils import timer
 from samples import get_process_dict
-from constants import QUARKS, z_decays, H_decays, colors, legend
+from constants import QUARKS, Z_DECAYS, H_DECAYS_WITH_INV, colors, legend
 from plotting.cutflow import get_cutflow
 
 
@@ -130,11 +130,11 @@ label_qq = {sel: {k: specs[k][1] for k in sorted(specs.keys())} for sel, specs i
 ### PROCESSES DICT CONFIGURATION ###
 ####################################
 
-decays_cat = [cat] if cat in ['ee', 'mumu'] else (QUARKS if cat=='qq' else [])
+c_decays = [cat] if cat in ['ee', 'mumu'] else (QUARKS if cat=='qq' else [])
 plots = {'signals':     get_process_dict(['ZH', f'Z{cat}H'], ecm),
          'backgrounds': get_process_dict(['WW', 'ZZ', 'Zgamma', 'Rare'], ecm),
-         'decays': {'cat': {y: [f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in decays_cat] for y in H_decays},
-                    'tot': {y: [f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in z_decays]   for y in H_decays}}}
+         'decays': {'cat': {y: [f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in c_decays] for y in H_DECAYS_WITH_INV},
+                    'tot': {y: [f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in Z_DECAYS] for y in H_DECAYS_WITH_INV}}}
 
 
 

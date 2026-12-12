@@ -92,7 +92,6 @@ def get_process_dict(
     ecm: int = 240,
     z_decays: Union[Sequence[str], None] = None,
     h_decays: Union[Sequence[str], None] = None,
-    H_decays: Union[Sequence[str], None] = None,
     quarks:   Union[Sequence[str], None] = None,
 ) -> dict[str, tuple[str, ...]]:
     '''Generate process dictionary with optional filtering and custom decay modes.
@@ -119,7 +118,6 @@ def get_process_dict(
     '''
     z_set = Z_DECAYS if z_decays is None else tuple(z_decays)
     h_set = H_DECAYS if h_decays is None else tuple(h_decays)
-    H_set = H_DECAYS_WITH_INV if H_decays is None else tuple(H_decays)
     q_set = QUARKS   if quarks   is None else tuple(quarks)
 
     processes = {
@@ -127,17 +125,9 @@ def get_process_dict(
         'ZH':     tuple(f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in z_set for y in h_set),
 
         # All signals for a specific Z decays and Higgs exclusive decay
-        'ZeeH':   tuple(f'wzp6_ee_eeH_H{y}_ecm{ecm}' for y in h_set),
+        'ZeeH':   tuple(f'wzp6_ee_eeH_H{y}_ecm{ecm}'   for y in h_set),
         'ZmumuH': tuple(f'wzp6_ee_mumuH_H{y}_ecm{ecm}' for y in h_set),
-        'ZqqH':   tuple(f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in q_set for y in h_set),
-
-        # All signals for the Z and Higgs exclusive decay (Include invisible decay)
-        'zh':     tuple(f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in z_set for y in H_set),
-
-        # All signals for a specific Z decays and Higgs exclusive decay (Include invisible decay)
-        'zeeh':   tuple(f'wzp6_ee_eeH_H{y}_ecm{ecm}' for y in H_set),
-        'zmumuh': tuple(f'wzp6_ee_mumuH_H{y}_ecm{ecm}' for y in H_set),
-        'zqqh':   tuple(f'wzp6_ee_{x}H_H{y}_ecm{ecm}' for x in q_set for y in H_set),
+        'ZqqH':   tuple(f'wzp6_ee_{x}H_H{y}_ecm{ecm}'  for y in h_set for x in q_set),
 
         # Diboson production e+e- -> VV (V = W or Z)
         'WW':     (f'p8_ee_WW_ecm{ecm}', f'p8_ee_WW_ee_ecm{ecm}', f'p8_ee_WW_mumu_ecm{ecm}'),

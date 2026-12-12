@@ -154,8 +154,8 @@ def _extract_nested_args(
 
 def decay_plots(process: str, ecm: int) -> dict[str, dict[str, tuple[str, ...]]]:
     from samples import get_process_dict
-    from constants import H_decays
-    return {'signals': {d: get_process_dict([process], ecm, h_decays=[d])[process] for d in H_decays}}
+    from constants import H_DECAYS_WITH_INV
+    return {'signals': {d: get_process_dict([process], ecm, h_decays=[d])[process] for d in H_DECAYS_WITH_INV}}
 
 
 def plot_configs(ecm: int, cat: str) -> dict[str, dict[str, dict[str, tuple[str, ...]]]]:

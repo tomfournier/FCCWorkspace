@@ -58,16 +58,20 @@ hist_names = ['zqq_m_recoil_m_mva_fit_high_1D', 'zqq_m_recoil_m_mva_fit_low_1D']
 
 # Define systematic uncertainties
 # (1% log-normal normalization, uncorrelated)
-systs = {f'{proc}_norm': {'type':'lnN', 'value':1.01, 'procs':[proc]} for proc in bkg_procs.keys()}
-systs_procs = {}
+systs = {f'{proc}_norm': {'type': 'lnN', 'value': 1.01, 'procs': [proc]} for proc in bkg_procs.keys()}
 
 # Shape systematics for the leptonic channels: sqrt(s), lepton scale and BES
+systs_procs = {}
+lep = 'SCALE_EL' if cat=='ee' else ('SCALE_MU' if cat=='mumu' else 'JES')
 if cat in ['ee', 'mumu']:
-    lep                = 'SCALE_EL' if cat=='ee' else 'SCALE_MU'
-    systs             |= {s: {'type':'shape', 'value':1, 'procs':sigs}                  for s in ['sqrts', lep, 'BES']}
-    systs_procs        = {s: {'*':{'processes':sig_procs}, 'procs':sigs}                for s in ['sqrts', lep]}
-    systs_procs['BES'] = {'Up':   {'processes':[f'wzp6_ee_{z}H_BES-higher-1pc_ecm{ecm}' for z in Z_DECAYS], 'procs':sigs},
-                          'Down': {'processes':[f'wzp6_ee_{z}H_BES-lower-1pc_ecm{ecm}'  for z in Z_DECAYS], 'procs':sigs}, 'procs':sigs}
+    systs      |= {s: {'type': 'shape', 'value': 1,  'procs': sigs} for s in ['BES', 'sqrts', lep]}
+    systs_procs = {s: {'*':{'processes': sig_procs}, 'procs': sigs} for s in ['sqrts', lep]}
+    systs_procs.update({
+        'BES': {'Up':   {'processes':[f'wzp6_ee_{z}H_BES-higher-1pc_ecm{ecm}' for z in Z_DECAYS], 'procs':sigs},
+                'Down': {'processes':[f'wzp6_ee_{z}H_BES-lower-1pc_ecm{ecm}'  for z in Z_DECAYS], 'procs':sigs}}
+    })
+
+
 
 ##########################
 ### EXECUTION FUNCTION ###
@@ -81,6 +85,7 @@ def main() -> None:
         do_combine(inputDir, outputDir, hist_names, categories, sig_procs, bkg_procs, systs,
                    systs_procs, rebin, intLumi, scales, only_asimov, mc_stats)
     return None
+
 
 
 ######################

@@ -148,13 +148,20 @@ LOGGER.info('Using:\n\t' + '\n\t'.join(['{}: {}'.format(f'{sel:<{length}}', cut)
 customHists = custom_hists_ll if cat in ['ee', 'mumu'] else custom_hists_qq
 
 # Output histogram definitions (name, title, binning)
-histoList = dict(histos_ll) if cat in ['ee', 'mumu'] else dict(histos_qq)
+histoList = histos_ll if cat in ['ee', 'mumu'] else histos_qq
 histoList['BDTscore'] = {'name':'BDTscore', 'title':'BDT score', 'bin':1000,'xmin':0,'xmax':1}
 
 # Systematics histograms (same binning as zll_recoil_m)
+systs = {
+    'ee':   ['sqrts', 'SCALE_EL'],
+    'mumu': ['sqrts', 'SCALE_MU'],
+    'qq':   ['sqrts', 'JES', 'JER']
+}[cat]
 if cat in ['ee', 'mumu']:
-    histoList.update({s:        {'name': s, 'title': 'm_{recoil} [GeV]', 'bin': 200,  'xmin': 100, 'xmax': 150} for s in get_systs_list(cat)} |
-                     {s+'_tot': {'name': s, 'title': 'm_{recoil} [GeV]', 'bin': 1400, 'xmin': 0,   'xmax': 350} for s in get_systs_list(cat)})
+    histoList.update({
+        s: {'name': s, 'title': 'm_{recoil} [GeV]', 'bin': 200,  'xmin': 100, 'xmax': 150} for s in get_systs_list(cat)} |
+       {f'zll_recoil_m_tot_{s}Up':   {'name': f'zll_recoil_m_{s}Up',   'title': 'm_{recoil} [GeV]', 'bin': 1400, 'xmin': 0, 'xmax': 350} for s in systs} |
+       {f'zll_recoil_m_tot_{s}Down': {'name': f'zll_recoil_m_{s}Down', 'title': 'm_{recoil} [GeV]', 'bin': 1400, 'xmin': 0, 'xmax': 350} for s in systs},)
 
 if cat == 'qq':
     # mW1 - mW2 plan histogram
