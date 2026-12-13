@@ -244,12 +244,6 @@ def get_process_list(
     include = include or {}
     exclude = exclude or set()
 
-    if cat in ['ee', 'mumu']:
-        n_max.update({
-            'wzp6_ee_eeH_BES-higher-1pc_ecm240': 1_200_000,
-            'wzp6_ee_eeH_BES-lower-1pc_ecm240':  1_200_000,
-        })
-
     # Validate conflicting options
     if onlysig and onlybkg:
         raise ValueError('Cannot set both onlysig and onlybkg to True. Choose one.')
@@ -306,6 +300,13 @@ def get_process_list(
     if not train and cat == 'qq':
         bkgs.update({f'p8_ee_WW_{x}_ecm{ecm}': {'frac': 1, 'nb': middle} for x in ['ee', 'mumu']})
 
+    if cat in ['ee', 'mumu'] and ecm == 240:
+        bes_n_max = {
+            'wzp6_ee_eeH_BES-higher-1pc_ecm240': 1_200_000,
+            'wzp6_ee_eeH_BES-lower-1pc_ecm240': 1_200_000,
+        }
+        n_max = {**bes_n_max, **n_max}
+
     # Build signal dict with custom overrides
     process_sig = {s: {'fraction': frac.get(s, 1), 'chunks': chunks.get(s, 1), 'n_max': n_max.get(s)}
                    for s in sigs if (s not in exclude and 'all' not in exclude)}
@@ -322,7 +323,11 @@ def get_process_list(
     else:
         for sample, override in include.items():
             if sample in sigs:
-                defaults = {'fraction': 1, 'chunks': 1}
+                defaults = process_sig.get(sample, {
+                    'fraction': frac.get(sample, 1),
+                    'chunks': chunks.get(sample, 1),
+                    'n_max': n_max.get(sample),
+                })
                 process_sig[sample] = {**defaults, **override}
             elif sample in bkgs:
                 defaults = {'fraction': bkgs[sample].get('frac', 1), 'n_max': bkgs[sample].get('max', -1), 'chunks': bkgs[sample]['nb']}
