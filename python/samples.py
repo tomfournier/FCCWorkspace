@@ -244,6 +244,12 @@ def get_process_list(
     include = include or {}
     exclude = exclude or set()
 
+    if cat in ['ee', 'mumu']:
+        n_max.update({
+            'wzp6_ee_eeH_BES-higher-1pc_ecm240': 1_200_000,
+            'wzp6_ee_eeH_BES-lower-1pc_ecm240':  1_200_000,
+        })
+
     # Validate conflicting options
     if onlysig and onlybkg:
         raise ValueError('Cannot set both onlysig and onlybkg to True. Choose one.')
