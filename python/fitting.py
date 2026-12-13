@@ -505,7 +505,7 @@ def plot_1d_scans(
 
         x, y, bestfit, spl, crossings, err_1sig, err_2sig = _analyze_scan(
             filepath, param, y_cut, other_params, 1e-5, profile)
-        x_smooth = np.linspace(x.min(), x.max(), 500)
+        x_smooth = np.linspace(x.min(), x.max(), 1000)
         y_smooth = spl(x_smooth)
         smooth_mask, data_mask = y_smooth <= plot_y_cut, y <= plot_y_cut
         x_smooth, y_smooth = x_smooth[smooth_mask], y_smooth[smooth_mask]
@@ -587,7 +587,7 @@ def plot_1d_scans(
             if abs(err_hi - err_lo) < 1e-2:
                 uncertainty = f'$\\pm{err_hi:.2f}{unit}$'
             else:
-                uncertainty = f'$_{{-{err_lo:.2f}{unit}}}^{{+{err_hi:.2f}{unit}}}$'
+                uncertainty = f'$_{{-{err_lo:.2f}{unit}}}^{{+{err_hi:.2f}{unit}}}\,\,\,\,\,$'
             return f'{value}{uncertainty} ({confidence}\\%)'
 
         text_lines = []

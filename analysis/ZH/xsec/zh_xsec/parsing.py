@@ -454,13 +454,13 @@ def add_fit_plot_args(
     args.add_argument(
         "--y-cut",
         type=float,
-        default=7.0,
+        default=100,
         help="Remove points with y > y-cut"
     )
     args.add_argument(
         "--y-max",
         type=float,
-        default=-1,
+        default=7,
         help="Y-axis maximum"
     )
     args.add_argument(

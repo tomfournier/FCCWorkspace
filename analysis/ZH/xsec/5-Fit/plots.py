@@ -72,50 +72,38 @@ def main():
         for cat, ecm, sel in [(c, e, s) for c in cats for e in ecms for s in sels]:
             all_scans = []
             for i, target in enumerate(targets):
-                inDir  = loc.get('BIAS_WS',    cat, ecm, sel)
+                inputdir  = loc.get('BIAS_WS',    cat, ecm, sel)
+                if arg.only1: outputdir = loc.get('BIAS_FIT',    cat, ecm, sel)
+                else:         outputdir = loc.get('BIAS_RESULT', cat, ecm, sel)
+                scan = (inputdir / f'higgsCombinezh_xsec_{target}.MultiDimFit.mH125.root',
+                        H_labels.get(target, target), colors[i % len(colors)])
                 if arg.only1:
-                    outDir = loc.get('BIAS_FIT', cat, ecm, sel)
-                else:
-                    outDir = loc.get('BIAS_RESULT', cat, ecm, sel)
-                fIn = f'higgsCombinezh_xsec_{target}.MultiDimFit.mH125.123456.root' if arg.toy \
-                    else f'higgsCombinezh_xsec_{target}.MultiDimFit.mH125.root'
-                scan   = (inDir / fIn,
-                          H_labels.get(target, target),
-                          colors[i % len(colors)])
-                if arg.only1:
-                    plot_1d_scans([scan], outDir, arg.param, arg.y_cut, arg.y_max, suffix='_'+target)
+                    plot_1d_scans([scan], outputdir, arg.param, arg.y_cut, arg.y_max, suffix='_'+target)
                     continue
                 all_scans.append(scan)
             if not arg.only1:
-                plot_1d_scans(all_scans, outDir, arg.param, arg.y_cut, arg.y_max)
+                plot_1d_scans(all_scans, outputdir, arg.param, arg.y_cut, arg.y_max)
 
     else:
         if arg.which == '':
             # Individual plots for all combinations
             for cat, ecm, sel in [(c, e, s) for c in cats for e in ecms for s in sels]:
-                inDir  = loc.get('FIT_WS',     cat, ecm, sel)
-                outDir = loc.get('FIT_RESULT', cat, ecm, sel)
-                fIn = 'higgsCombinezh_xsec.MultiDimFit.mH125.123456.root' if arg.toy \
-                    else 'higgsCombinezh_xsec.MultiDimFit.mH125.root'
-                scan = (inDir / fIn, "Observed", colors[0])
-                plot_1d_scans([scan],
-                              outDir, arg.param,
-                              arg.y_cut, arg.y_max,
-                              sig2=arg.sig2)
+                inputdir  = loc.get('FIT_WS',     cat, ecm, sel)
+                outputdir = loc.get('FIT_RESULT', cat, ecm, sel)
+                scan = (inputdir / 'higgsCombinezh_xsec.MultiDimFit.mH125.root', "Observed", colors[0])
+                plot_1d_scans([scan], outputdir, arg.param, arg.y_cut, arg.y_max, sig2=arg.sig2)
         else:
             # Comparison plot: configure varying parameter and fixed values
             from itertools import product
 
-            config = {
-                'cat': (cats, [ecms, sels]),
-                'ecm': (ecms, [cats, sels]),
-                'sel': (sels, [cats, ecms])
-            }
+            config = {'cat': (cats, [ecms, sels]),
+                      'ecm': (ecms, [cats, sels]),
+                      'sel': (sels, [cats, ecms])}
             varying, fixed_lists = config[arg.which]
             insert_pos = ['cat', 'ecm', 'sel'].index(arg.which)
 
             for fixed_vals in product(*fixed_lists):
-                fixed_str = '_'.join(str(f) for f in fixed_vals)
+                fixed_str   = '_'.join(str(f) for f in fixed_vals)
                 param_label = ', '.join(params_label.get(str(f), f) for f in fixed_vals)
 
                 all_scans = []
@@ -123,22 +111,15 @@ def main():
                     param = list(fixed_vals)
                     param.insert(insert_pos, var_val)
 
-                    inDir = loc.get('FIT_WS', *param)
-                    fIn = 'higgsCombinezh_xsec.MultiDimFit.mH125.123456.root' if arg.toy \
-                        else 'higgsCombinezh_xsec.MultiDimFit.mH125.root'
-                    scan  = (inDir / fIn,
-                             str(var_val),
-                             colors[i % len(colors)])
+                    inputdir = loc.get('FIT_WS', *param)
+                    scan = (inputdir / 'higgsCombinezh_xsec.MultiDimFit.mH125.root', params_label[str(var_val)], colors[i % len(colors)])
                     all_scans.append(scan)
 
-                out: Path = loc.get('PLOT_SCAN') / arg.which
-                out.mkdir(exist_ok=True, parents=True)
-                plot_1d_scans(
-                    all_scans, out, arg.param,
-                    arg.y_cut, arg.y_max,
-                    fixed_str, param_label,
-                    arg.sig2
-                )
+                outputdir: Path = loc.get('PLOT_SCAN') / arg.which
+                outputdir.mkdir(exist_ok=True, parents=True)
+                plot_1d_scans(all_scans, outputdir, arg.param, arg.y_cut, arg.y_max,
+                              fixed_str, param_label, arg.sig2)
+
 
 
 ##########################
