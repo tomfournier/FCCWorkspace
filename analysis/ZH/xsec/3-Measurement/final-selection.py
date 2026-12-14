@@ -28,7 +28,8 @@ from zh_xsec.userConfig import loc
 from zh_xsec.func.bdt   import def_bdt, make_high_low
 from zh_xsec.sel.final.leptonic import Baseline_cut_ll, histos_ll, custom_hists_ll
 from zh_xsec.sel.final.hadronic import Baseline_cut_qq, histos_qq, custom_hists_qq
-from zh_xsec.sel.presel.leptonic import get_systs_list
+from zh_xsec.sel.presel.leptonic import get_systs_list_ll
+from zh_xsec.sel.presel.hadronic import get_systs_list_qq
 from samples import get_process_list, get_include, get_exclude
 from utilities import has_events
 
@@ -152,28 +153,32 @@ histoList = histos_ll if cat in ['ee', 'mumu'] else histos_qq
 histoList['BDTscore'] = {'name':'BDTscore', 'title':'BDT score', 'bin':1000,'xmin':0,'xmax':1}
 
 # Systematics histograms (same binning as zll_recoil_m)
-systs = {
-    'ee':   ['sqrts', 'SCALE_EL'],
-    'mumu': ['sqrts', 'SCALE_MU'],
-    'qq':   ['sqrts', 'JES', 'JER']
-}[cat]
+systs = {'ee': ['sqrts', 'SCALE_EL'], 'mumu': ['sqrts', 'SCALE_MU'], 'qq': ['sqrts', 'SCALE_JET']}[cat]
 if cat in ['ee', 'mumu']:
     histoList.update({
-        s: {'name': s, 'title': 'm_{recoil} [GeV]', 'bin': 200,  'xmin': 100, 'xmax': 150} for s in get_systs_list(cat)} |
+        s: {'name': s, 'title': 'm_{recoil} [GeV]', 'bin': 200,  'xmin': 100, 'xmax': 150} for s in get_systs_list_ll(cat)} |
        {f'zll_recoil_m_tot_{s}Up':   {'name': f'zll_recoil_m_{s}Up',   'title': 'm_{recoil} [GeV]', 'bin': 1400, 'xmin': 0, 'xmax': 350} for s in systs} |
-       {f'zll_recoil_m_tot_{s}Down': {'name': f'zll_recoil_m_{s}Down', 'title': 'm_{recoil} [GeV]', 'bin': 1400, 'xmin': 0, 'xmax': 350} for s in systs},)
-
-if cat == 'qq':
+       {f'zll_recoil_m_tot_{s}Down': {'name': f'zll_recoil_m_{s}Down', 'title': 'm_{recoil} [GeV]', 'bin': 1400, 'xmin': 0, 'xmax': 350} for s in systs} |
+       {f'zll_recoil_m_old_{s}Up':   {'name': f'zll_recoil_m_{s}Up',   'title': 'm_{recoil} [GeV]', 'bin': 50, 'xmin': 100, 'xmax': 150} for s in systs} |
+       {f'zll_recoil_m_old_{s}Down': {'name': f'zll_recoil_m_{s}Down', 'title': 'm_{recoil} [GeV]', 'bin': 50, 'xmin': 100, 'xmax': 150} for s in systs})
+elif cat == 'qq':
     # mW1 - mW2 plan histogram
     histoList['W1_m_W2_m'] = {'cols':['W1_m', 'W2_m'], 'bins':[(200, 0, 200), (200, 0, 200)]}
 
     # Histogram used for the fit
-    mqq_lim  = (100, 40, 140) if ecm==240 else (140, 60, 200)
-    mrec_lim = (140, 60, 200) if ecm==240 else (215, 50, 265)
+    mqq_lim  = (100, 40, 140) if ecm==240 else (140, 60,  200)
+    mrec_lim = (140, 60, 200) if ecm==240 else (215, 50,  265)
+    mrec_old = (50, 100, 150) if ecm==240 else (100, 100, 200)
     bdt_low, bdt_high = (1, 0, bdt_cut), (1, bdt_cut, 1)
-    histoList['zqq_m_recoil_m_mva_high']      = {'cols':['zqq_recoil_m', 'zqq_m', 'BDTscore'], 'bins':[mrec_lim, mqq_lim, bdt_high]}
-    histoList['zqq_m_recoil_m_mva_low']       = {'cols':['zqq_recoil_m', 'zqq_m', 'BDTscore'], 'bins':[mrec_lim, mqq_lim, bdt_low]}
 
-    mrec_lim = (50, 100, 150) if ecm==240 else (100, 100, 200)
-    histoList['zqq_m_recoil_m_old_mva_high'] = {'cols':['zqq_recoil_m', 'zqq_m', 'BDTscore'], 'bins':[mrec_lim, mqq_lim, bdt_high]}
-    histoList['zqq_m_recoil_m_old_mva_low']  = {'cols':['zqq_recoil_m', 'zqq_m', 'BDTscore'], 'bins':[mrec_lim, mqq_lim, bdt_low]}
+    # Add empty str to get the nominal histograms
+    tags = [''] + [f'_{s}{d}' for s in systs for d in ['Up', 'Down']]
+    for tag in tags:
+        histoList.update({
+            f'zqq_m_recoil_m_mva_high{tag}':     {'cols':[f'zqq_recoil_m{tag}', f'zqq_m{tag}', 'BDTscore'], 'bins':[mrec_lim, mqq_lim, bdt_high]},
+            f'zqq_m_recoil_m_mva_low{tag}':      {'cols':[f'zqq_recoil_m{tag}', f'zqq_m{tag}', 'BDTscore'], 'bins':[mrec_lim, mqq_lim, bdt_low]},
+            f'zqq_m_recoil_m_old_mva_high{tag}': {'cols':[f'zqq_recoil_m{tag}', f'zqq_m{tag}', 'BDTscore'], 'bins':[mrec_old, mqq_lim, bdt_high]},
+            f'zqq_m_recoil_m_old_mva_low{tag}':  {'cols':[f'zqq_recoil_m{tag}', f'zqq_m{tag}', 'BDTscore'], 'bins':[mrec_old, mqq_lim, bdt_low]},
+        })
+else:
+    raise ValueError(f'{cat = } is not supported, choose between [ee, mumu, qq]')

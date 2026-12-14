@@ -10,10 +10,11 @@ from .helper import setup_alias, cutflow
 ### HELPER FUNCTIONS ###
 ########################
 
-def veto_leptonic(df: 'ROOT.ROOT.RDataFrame',
-                  cat: str,
-                  ecm: int
-                  ) -> 'ROOT.ROOT.RDataFrame':
+def veto_leptonic(
+        df: 'ROOT.ROOT.RDataFrame',
+        cat: str,
+        ecm: int
+) -> 'ROOT.ROOT.RDataFrame':
 
     if cat == 'mumu': df = df.Define(f'leps_{cat}', 'FCCAnalyses::ReconstructedParticle::sel_p(20)(muons_all)')
     elif cat == 'ee': df = df.Define(f'leps_{cat}', 'FCCAnalyses::ReconstructedParticle::sel_p(20)(electrons_all)')
@@ -55,9 +56,11 @@ def veto_leptonic(df: 'ROOT.ROOT.RDataFrame',
     return df
 
 
-def make_pseudojets(df: 'ROOT.ROOT.RDataFrame',
-                    ecm: int
-                    ) -> 'ROOT.ROOT.RDataFrame':
+def make_jets(
+        df: 'ROOT.ROOT.RDataFrame',
+        ecm: int,
+        njets: int
+) -> 'ROOT.ROOT.RDataFrame':
 
     # Remove isolated photons and leptons from clustering
     # Ensure orthogonality with leptonic channel
@@ -88,66 +91,68 @@ def make_pseudojets(df: 'ROOT.ROOT.RDataFrame',
     df = df.Define('RP_q',  'FCCAnalyses::ReconstructedParticle::get_charge(rps_sel)')
     df = df.Define('pseudo_jets', 'FCCAnalyses::JetClusteringUtils::set_pseudoJets(RP_px, RP_py, RP_pz, RP_e)')
 
-    return df
-
-
-def cluster_and_recoil(df: 'ROOT.ROOT.RDataFrame',
-                       ecm: int,
-                       njets: int
-                       ) -> 'ROOT.ROOT.RDataFrame':
     if njets==0:  # inclusive
         df = df.Define('clustered_jets_N0', 'JetClustering::clustering_kt(0.6, 0, 5, 1, 0)(pseudo_jets)')
     else:
         df = df.Define(f'clustered_jets_N{njets}', f'JetClustering::clustering_ee_kt(2, {njets}, 0, 10)(pseudo_jets)')
+    df = df.Define(f'jets_N{njets}',    f'FCCAnalyses::JetClusteringUtils::get_pseudoJets(clustered_jets_N{njets})')
+    df = df.Define(f'jets_rp_N{njets}', f'FCCAnalyses::jets2rp(jets_N{njets})')
 
-    df = df.Define(f'jets_N{njets}',         f'FCCAnalyses::JetClusteringUtils::get_pseudoJets(clustered_jets_N{njets})')
-    df = df.Define(f'jets_rp_N{njets}',      f'FCCAnalyses::jets2rp(jets_N{njets})')
-    df = df.Define(f'jets_rp_cand_N{njets}', f'FCCAnalyses::select_jets(jets_rp_N{njets})')  # reduces potentially the jet multiplicity
-    df = df.Define(f'njets_cand_N{njets}',   f'jets_rp_cand_N{njets}.size()')
-
-    df = df.Define(f'zbuilder_N{njets}',     f'FCCAnalyses::resonanceBuilder_mass_recoil_hadronic(91.2, 125, {ecm})(jets_rp_cand_N{njets})')
-    df = df.Define(f'zqq_N{njets}',          f'Vec_rp {{zbuilder_N{njets}[0]}}')  # the Z
-    df = df.Define(f'zqq_jets_N{njets}',     f'Vec_rp {{zbuilder_N{njets}[1],zbuilder_N{njets}[2]}}')  # the jets
-    df = df.Define(f'zqq_m_N{njets}',        f'FCCAnalyses::ReconstructedParticle::get_mass(zqq_N{njets})[0]')
-    df = df.Define(f'zqq_p_N{njets}',        f'FCCAnalyses::ReconstructedParticle::get_p(zqq_N{njets})[0]')
-    df = df.Define(f'zqq_recoil_N{njets}',   f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm})(zqq_N{njets})')
-    df = df.Define(f'zqq_recoil_m_N{njets}', f'FCCAnalyses::ReconstructedParticle::get_mass(zqq_recoil_N{njets})[0]')
     return df
 
 
-def compare_algo(df: 'ROOT.ROOT.RDataFrame',
-                 hists: list['ROOT.TH1',
-                             'ROOT.TParameter'],
-                 ecm: int,
-                 jan: bool = False
-                 ) -> tuple['ROOT.ROOT.RDataFrame',
-                            list['ROOT.TH1',
-                                 'ROOT.TParameter']]:
+def recoil_builder(
+        df: 'ROOT.ROOT.RDataFrame',
+        ecm: int,
+        njets: int,
+        tag: str = ''
+) -> 'ROOT.ROOT.RDataFrame':
 
-    df = df.Define('zqq_algo', 'std::vector<Vec_rp> r = {zqq_N0, zqq_N2, zqq_N4, zqq_N6}; return r;')
+    df = df.Define(f'jets_rp_cand_N{njets}{tag}', f'FCCAnalyses::select_jets(jets_rp_N{njets}{tag})')  # reduces potentially the jet multiplicity
+    df = df.Define(f'njets_cand_N{njets}{tag}',   f'jets_rp_cand_N{njets}{tag}.size()')
+
+    df = df.Define(f'zbuilder_N{njets}{tag}',     f'FCCAnalyses::resonanceBuilder_mass_recoil_hadronic(91.2, 125, {ecm})(jets_rp_cand_N{njets}{tag})')
+    df = df.Define(f'zqq_N{njets}{tag}',          f'Vec_rp {{zbuilder_N{njets}{tag}[0]}}')  # the Z
+    df = df.Define(f'zqq_jets_N{njets}{tag}',     f'Vec_rp {{zbuilder_N{njets}{tag}[1],zbuilder_N{njets}{tag}[2]}}')  # the jets
+    df = df.Define(f'zqq_m_N{njets}{tag}',        f'FCCAnalyses::ReconstructedParticle::get_mass(zqq_N{njets}{tag})[0]')
+    df = df.Define(f'zqq_p_N{njets}{tag}',        f'FCCAnalyses::ReconstructedParticle::get_p(zqq_N{njets}{tag})[0]')
+    df = df.Define(f'zqq_recoil_N{njets}{tag}',   f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm})(zqq_N{njets}{tag})')
+    df = df.Define(f'zqq_recoil_m_N{njets}{tag}', f'FCCAnalyses::ReconstructedParticle::get_mass(zqq_recoil_N{njets}{tag})[0]')
+
+    return df
+
+
+def compare_algo(
+        df: 'ROOT.ROOT.RDataFrame',
+        hists: list['ROOT.TH1', 'ROOT.TParameter'],
+        ecm: int,
+        jan: bool = False,
+        tag: str = ''
+) -> tuple['ROOT.ROOT.RDataFrame', list['ROOT.TH1', 'ROOT.TParameter']]:
+
+    df = df.Define(f'zqq_algo{tag}', f'std::vector<Vec_rp> r = {{zqq_N0{tag}, zqq_N2{tag}, zqq_N4{tag}, zqq_N6{tag}}}; return r;')
     if jan:
-        df = df.Define('zqq_algo_jets', 'std::vector<Vec_rp> r = {jets_rp_cand_N0, jets_rp_cand_N2, jets_rp_cand_N4, jets_rp_cand_N6}; return r;')
+        df = df.Define(f'zqq_algo_jets{tag}', f'std::vector<Vec_rp> r = {{jets_rp_cand_N0{tag}, jets_rp_cand_N2{tag}, jets_rp_cand_N4{tag}, jets_rp_cand_N6{tag}}}; return r;')
     else:
-        df = df.Define('zqq_algo_jets', 'std::vector<Vec_rp> r = {zqq_jets_N0, zqq_jets_N2, zqq_jets_N4, zqq_jets_N6}; return r;')
-    df = df.Define('zqq_algo_m',          'Vec_f r = {zqq_m_N0, zqq_m_N2, zqq_m_N4, zqq_m_N6}; return r;')
-    df = df.Define('zqq_algo_p',          'Vec_f r = {zqq_p_N0, zqq_p_N2, zqq_p_N4, zqq_p_N6}; return r;')
-    df = df.Define('zqq_algo_recoil_m',   'Vec_f r = {zqq_recoil_m_N0, zqq_recoil_m_N2, zqq_recoil_m_N4, zqq_recoil_m_N6}; return r;')
-    df = df.Define('njets_algo',          'Vec_i r = {(int)njets_cand_N0, (int)njets_cand_N2, (int)njets_cand_N4, (int)njets_cand_N6}; return r;')
-    df = df.Define('njets_algo_target',   'Vec_i r = {0, 2, 4, 6}; return r;')
-    df = df.Define('best_clustering_idx', f'FCCAnalyses::best_clustering_idx(zqq_algo_m, zqq_algo_p, zqq_algo_recoil_m, njets_algo, njets_algo_target, {ecm})')
+        df = df.Define(f'zqq_algo_jets{tag}', f'std::vector<Vec_rp> r = {{zqq_jets_N0{tag}, zqq_jets_N2{tag}, zqq_jets_N4{tag}, zqq_jets_N6{tag}}}; return r;')
+    df = df.Define(f'zqq_algo_m{tag}',        f'Vec_f r = {{zqq_m_N0{tag}, zqq_m_N2{tag}, zqq_m_N4{tag}, zqq_m_N6{tag}}}; return r;')
+    df = df.Define(f'zqq_algo_p{tag}',        f'Vec_f r = {{zqq_p_N0{tag}, zqq_p_N2{tag}, zqq_p_N4{tag}, zqq_p_N6{tag}}}; return r;')
+    df = df.Define(f'zqq_algo_recoil_m{tag}', f'Vec_f r = {{zqq_recoil_m_N0{tag}, zqq_recoil_m_N2{tag}, zqq_recoil_m_N4{tag}, zqq_recoil_m_N6{tag}}}; return r;')
+    df = df.Define(f'njets_algo{tag}',        f'Vec_i r = {{(int)njets_cand_N0{tag}, (int)njets_cand_N2{tag}, (int)njets_cand_N4{tag}, (int)njets_cand_N6{tag}}}; return r;')
+    df = df.Define(f'njets_algo_target',       'Vec_i r = {0, 2, 4, 6}; return r;')
+    df = df.Define(f'best_clustering_idx{tag}', f'FCCAnalyses::best_clustering_idx(zqq_algo_m{tag}, zqq_algo_p{tag}, zqq_algo_recoil_m{tag}, njets_algo{tag}, njets_algo_target, {ecm})')
 
-    hists.append(df.Histo1D(('best_cluster_idx', '', *(15, -5, 10)), 'best_clustering_idx'))
+    hists.append(df.Histo1D((f'best_cluster_idx{tag}', '', *(15, -5, 10)), f'best_clustering_idx{tag}'))
 
     # njets for inclusive clustering
-    hists.append(df.Histo1D(('njets_incl', '', *(50, 0, 50)), 'njets_cand_N0'))
-    df_incl = df.Filter('best_clustering_idx == 0')
-    hists.append(df_incl.Histo1D(('njets_inclusive', '', *(50, 0, 50)), 'njets_cand_N0'))
+    hists.append(df.Histo1D((f'njets_incl{tag}', '', *(50, 0, 50)), f'njets_cand_N0{tag}'))
+    df_incl = df.Filter(f'best_clustering_idx{tag} == 0')
+    hists.append(df_incl.Histo1D((f'njets_inclusive{tag}', '', *(50, 0, 50)), f'njets_cand_N0{tag}'))
 
     return df, hists
 
 
-def best_algo_variables(df: 'ROOT.ROOT.RDataFrame'
-                        ) -> 'ROOT.ROOT.RDataFrame':
+def best_algo_variables(df: 'ROOT.ROOT.RDataFrame') -> 'ROOT.ROOT.RDataFrame':
 
     df = df.Define('zqq',          'zqq_algo[best_clustering_idx]')
     df = df.Define('zqq_m',        'zqq_algo_m[best_clustering_idx]')
@@ -170,8 +175,7 @@ def best_algo_variables(df: 'ROOT.ROOT.RDataFrame'
     return df
 
 
-def jets_kinematics(df: 'ROOT.ROOT.RDataFrame'
-                    ) -> 'ROOT.ROOT.RDataFrame':
+def jets_kinematics(df: 'ROOT.ROOT.RDataFrame') -> 'ROOT.ROOT.RDataFrame':
 
     # Jet kinematics
     df = df.Define('leading_idx',    '(zqq_jets_p[0] > zqq_jets_p[1]) ? 0 : 1')
@@ -194,8 +198,7 @@ def jets_kinematics(df: 'ROOT.ROOT.RDataFrame'
     return df
 
 
-def W_reconstruction(df: 'ROOT.ROOT.RDataFrame'
-                     ) -> 'ROOT.ROOT.RDataFrame':
+def W_reconstruction(df: 'ROOT.ROOT.RDataFrame') -> 'ROOT.ROOT.RDataFrame':
 
     # Attempt to reconstruct WW with 4 jets
     df = df.Define('pairs_WW_N4', 'FCCAnalyses::pair_WW_N4(jets_rp_cand_N4, 78)')
@@ -215,9 +218,10 @@ def W_reconstruction(df: 'ROOT.ROOT.RDataFrame'
     return df
 
 
-def additional_variable(df: 'ROOT.ROOT.RDataFrame',
-                        ecm: int
-                        ) -> 'ROOT.ROOT.RDataFrame':
+def additional_variable(
+        df: 'ROOT.ROOT.RDataFrame',
+        ecm: int
+) -> 'ROOT.ROOT.RDataFrame':
 
     df = df.Define('acolinearity', 'FCCAnalyses::acolinearity(zqq_jets)')
     df = df.Define('acoplanarity', 'FCCAnalyses::acoplanarity(zqq_jets)')
@@ -248,17 +252,52 @@ def additional_variable(df: 'ROOT.ROOT.RDataFrame',
     return df
 
 
+def define_systs(
+        df: 'ROOT.RDataFrame',
+        hists: list['ROOT.RDataFrame', 'ROOT.TParameter'],
+        ecm: int,
+        jan: bool = False
+) -> tuple['ROOT.RDataFrame', list['ROOT.RDataFrame', 'ROOT.TParameter']]:
+
+    # sqrt(s) uncertainty
+    df = df.define(f'zqq_recoil_sqrtsUp', f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm} + 0.002)(zqq)')
+    df = df.define(f'zqq_recoil_sqrtsDw', f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm} - 0.002)(zqq)')
+
+    df = df.Define('zqq_recoil_m_sqrtsUp',   'FCCAnalyses::ReconstructedParticle::get_mass(zqq_recoil_sqrtsUp)[0]')
+    df = df.Define('zqq_recoil_m_sqrtsDown', 'FCCAnalyses::ReconstructedParticle::get_mass(zqq_recoil_sqrtsDw)[0]')
+
+    # Jet energy scale (JES) and Jet energy resolution (JER)
+    for njets in [0, 2, 4, 6]:
+        df = df.Define(f'jets_rp_N{njets}_scaleUp', f'FCCAnalyses::jets2rp_smeared(jets_px_N{njets}, jets_py_N{njets}, jets_pz_N{njets}, jets_e_N{njets}, jets_m_N{njets}, 1.01, 0.04, 1.01, rdfentry_)')
+        df = df.Define(f'jets_rp_N{njets}_scaleDw', f'FCCAnalyses::jets2rp_smeared(jets_px_N{njets}, jets_py_N{njets}, jets_pz_N{njets}, jets_e_N{njets}, jets_m_N{njets}, 0.99, 0.04, 1.01, rdfentry_)')
+
+        df = recoil_builder(df, ecm, njets, '_scaleUp')
+        df = recoil_builder(df, ecm, njets, '_scaleDw')
+
+    df, hists = compare_algo(df, hists, ecm, jan, '_scaleUp')
+    df, hists = compare_algo(df, hists, ecm, jan, '_scaleDw')
+
+    df = df.Define('zqq_m_SCALE_JETUp',   'zqq_algo_m_scaleUp[best_clustering_idx_scaleUp]')
+    df = df.Define('zqq_m_SCALE_JETDown', 'zqq_algo_m_scaleDw[best_clustering_idx_scaleDw]')
+
+    df = df.Define('zqq_recoil_m_SCALE_JETUp',   'zqq_algo_recoil_m_scaleUp[best_clustering_idx_scaleUp]')
+    df = df.Define('zqq_recoil_m_SCALE_JETDown', 'zqq_algo_recoil_m_scaleDw[best_clustering_idx_scaleDw]')
+
+    return df, hists
+
+
 
 ######################
 ### MAIN FUNCTIONS ###
 ######################
 
-def training_qq(df: 'ROOT.ROOT.RDataFrame',
-                cat: str,
-                ecm: int,
-                test: bool = False,
-                jan: bool = False
-                ) -> 'ROOT.ROOT.RDataFrame':
+def training_qq(
+        df: 'ROOT.ROOT.RDataFrame',
+        cat: str,
+        ecm: int,
+        test: bool = False,
+        jan: bool = False
+) -> 'ROOT.ROOT.RDataFrame':
 
     df = setup_alias(df, cat)
 
@@ -276,11 +315,11 @@ def training_qq(df: 'ROOT.ROOT.RDataFrame',
     df = veto_leptonic(df, 'mumu', ecm)
     df = veto_leptonic(df, 'ee',   ecm)
 
-    df = make_pseudojets(df, ecm)
+    df = make_jets(df, ecm)
 
     # Perform possible clusterings
     for i in [0, 2, 4, 6]:
-        df = cluster_and_recoil(df, ecm, i)
+        df = recoil_builder(df, ecm, i)
 
     df, _ = compare_algo(df, [], ecm, jan)
 
@@ -323,25 +362,19 @@ def training_qq(df: 'ROOT.ROOT.RDataFrame',
     #     df = df.Filter('zqq_costheta > -0.85 && zqq_costheta < 0.85')
 
     ##########
-    ### CUT 6: Acolinearity
-    ##########
-    # if test:
-    #     df = df.Filter('acolinearity > 0.35')
-
-    ##########
-    ### CUT 7: WW pair removal
+    ### CUT 6: WW pair removal
     ##########
     # if test:
     #     df = df.Filter('delta_mWW > 6')
 
     ##########
-    ### CUT 8: Polar angle of the missing energy
+    ### CUT 7: Polar angle of the missing energy
     ##########
     # if test:
     #     df = df.Filter('cosTheta_miss < 0.995')
 
     ##########
-    ### CUT 9: Thrust (365 GeV)
+    ### CUT 8: Thrust (365 GeV)
     ##########
     # if test:
     #     if ecm == 365: df = df.Filter('thrust < 0.85')
@@ -349,15 +382,14 @@ def training_qq(df: 'ROOT.ROOT.RDataFrame',
     return df
 
 
-def presel_qq(df: 'ROOT.ROOT.RDataFrame',
-              cat: str,
-              ecm: int,
-              dataset: str,
-              test: bool = False,
-              jan: bool = False
-              ) -> tuple['ROOT.ROOT.RDataFrame',
-                         list['ROOT.TH1',
-                              'ROOT.TParameter']]:
+def presel_qq(
+        df: 'ROOT.ROOT.RDataFrame',
+        cat: str,
+        ecm: int,
+        dataset: str,
+        test: bool = False,
+        jan: bool = False
+) -> tuple['ROOT.ROOT.RDataFrame', list['ROOT.TH1', 'ROOT.TParameter']]:
     import ROOT
 
     hists = []
@@ -385,11 +417,11 @@ def presel_qq(df: 'ROOT.ROOT.RDataFrame',
     df = veto_leptonic(df, 'ee',   ecm)
     df, hists = cutflow(df, hists, 1)
 
-    df = make_pseudojets(df, ecm)
+    df = make_jets(df, ecm)
 
     # Perform possible clusterings
     for i in [0, 2, 4, 6]:
-        df = cluster_and_recoil(df, ecm, i)
+        df = recoil_builder(df, ecm, i)
 
     df, hists = compare_algo(df, hists, ecm, jan)
 
@@ -403,6 +435,7 @@ def presel_qq(df: 'ROOT.ROOT.RDataFrame',
     df = jets_kinematics(df)
     df = W_reconstruction(df)
     df = additional_variable(df, ecm)
+    df = define_systs(df, hists, ecm, jan)
 
 
 
@@ -436,28 +469,21 @@ def presel_qq(df: 'ROOT.ROOT.RDataFrame',
     #     df, hists = cutflow(df, hists, 5)
 
     ##########
-    ### CUT 6: Acolinearity
-    ##########
-    # if test or jan:
-    #     df = df.Filter('acolinearity > 0.35')
-    #     df, hists = cutflow(df, hists, 6)
-
-    ##########
-    ### CUT 7: WW pair removal
+    ### CUT 6: WW pair removal
     ##########
     # if test or jan:
     #     df = df.Filter('delta_mWW > 6')
     #     df, hists = cutflow(df, hists, 7)
 
     ##########
-    ### CUT 8: Polar angle of the missing energy
+    ### CUT 7: Polar angle of the missing energy
     ##########
     # if test or jan:
     #     df = df.Filter('cosTheta_miss < 0.995')
     #     df, hists = cutflow(df, hists, 8)
 
     ##########
-    ### CUT 9: Thrust (365 GeV)
+    ### CUT 8: Thrust (365 GeV)
     ##########
     # if test or jan:
     #     if ecm == 365:
@@ -466,6 +492,11 @@ def presel_qq(df: 'ROOT.ROOT.RDataFrame',
 
     return df, hists
 
+
+
+##############################
+### BRANCH LIST DEFINITION ###
+##############################
 
 branch_list_qq =[
     'leading_p',    'leading_pT',    'leading_costheta',         # Leading jet kinematics
@@ -479,6 +510,12 @@ branch_list_qq =[
     'thrust', 'thrust_costheta',                                 # Thrust variables
     'njets', 'best_clustering_idx',                              # Number of jets and best clustering variable
     'H',                                                         # Higgsstrahlungness
-    'W1_m', 'W1_p', 'W1_costheta',
-    'W2_m', 'W2_p', 'W2_costheta',
+    'W1_m', 'W1_p', 'W1_costheta',                               # W1 variables (4 jets algorithm)
+    'W2_m', 'W2_p', 'W2_costheta',                               # W2 variables (4 jets algorithm)
 ]
+
+def get_systs_list_qq() -> list[str]:
+    systs  = [f'zqq_m_{x}{y}'        for x in ['sqrts', 'SCALE_JET'] for y in ['Up', 'Down']]
+    systs += [f'zqq_recoil_m_{x}{y}' for x in ['sqrts', 'SCALE_JET'] for y in ['Up', 'Down']]
+    # No histogram for BES, dedicated samples for this systematics
+    return systs

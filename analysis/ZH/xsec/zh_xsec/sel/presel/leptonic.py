@@ -235,20 +235,20 @@ def define_systs(df: 'ROOT.ROOT.RDataFrame',
 
     df = df.Define('leps_dummy', 'Vec_rp{}')
 
-    for scl in ['_scaleUp', '_scaleDw']:
-        df = df.Define(f'hbuilder{scl}', f'FCCAnalyses::resonanceBuilder_mass_recoil(125, 91.2, 0.4, {ecm}, false)'
+    for tag in ['_scaleUp', '_scaleDw']:
+        df = df.Define(f'hbuilder{tag}', f'FCCAnalyses::resonanceBuilder_mass_recoil(125, 91.2, 0.4, {ecm}, false)'
                        '(leps_scaleUp, MCRecoAssociations0, MCRecoAssociations1, ReconstructedParticles, Particle, Particle0, Particle1)')
-        df = df.Define(f'hll{scl}',      'Vec_rp{hbuilder'f'{scl}''[0]}')
-        df = df.Define(f'hll_leps{scl}', 'Vec_rp{hbuilder'f'{scl}''[1],hbuilder'f'{scl}''[2]}')
-        df = df.Define(f'hll_m{scl}',    f'FCCAnalyses::ReconstructedParticle::get_mass(hll{scl})[0]')
+        df = df.Define(f'hll{tag}',      'Vec_rp{hbuilder'f'{tag}''[0]}')
+        df = df.Define(f'hll_leps{tag}', 'Vec_rp{hbuilder'f'{tag}''[1],hbuilder'f'{tag}''[2]}')
+        df = df.Define(f'hll_m{tag}',    f'FCCAnalyses::ReconstructedParticle::get_mass(hll{tag})[0]')
 
-        df = df.Define(f'leps_to_remove{scl}', f'return (hll_m{scl} > (125 -3) && hll_m{scl} < (125+3)) ? hll_leps{scl} : leps_dummy')
-        df = df.Define(f'leps_good{scl}',      f'FCCAnalyses::ReconstructedParticle::remove(leps{scl}, leps_to_remove{scl})')
+        df = df.Define(f'leps_to_remove{tag}', f'return (hll_m{tag} > (125 -3) && hll_m{tag} < (125+3)) ? hll_leps{tag} : leps_dummy')
+        df = df.Define(f'leps_good{tag}',      f'FCCAnalyses::ReconstructedParticle::remove(leps{tag}, leps_to_remove{tag})')
 
-        df = df.Define(f'zbuilder{scl}', f'FCCAnalyses::resonanceBuilder_mass_recoil(91.2, 125, 0.4, {ecm}, false)'
-                       f'(leps_good{scl}, MCRecoAssociations0, MCRecoAssociations1, ReconstructedParticles, Particle, Particle0, Particle1)')
-        df = df.Define(f'zll{scl}',           'Vec_rp{zbuilder'f'{scl}''[0]}')
-        df = df.Define(f'zll_recoil{scl}',   f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm})(zll{scl})')
+        df = df.Define(f'zbuilder{tag}', f'FCCAnalyses::resonanceBuilder_mass_recoil(91.2, 125, 0.4, {ecm}, false)'
+                       f'(leps_good{tag}, MCRecoAssociations0, MCRecoAssociations1, ReconstructedParticles, Particle, Particle0, Particle1)')
+        df = df.Define(f'zll{tag}',           'Vec_rp{zbuilder'f'{tag}''[0]}')
+        df = df.Define(f'zll_recoil{tag}',   f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm})(zll{tag})')
 
     if cat == 'ee':
         df = df.Define('zll_recoil_m_SCALE_ELUp',   'FCCAnalyses::ReconstructedParticle::get_mass(zll_recoil_scaleUp)[0]')
@@ -271,12 +271,12 @@ def define_systs(df: 'ROOT.ROOT.RDataFrame',
 ### MAIN FUNCTIONS ###
 ######################
 
-# __________________________________________
-def training_ll(df: 'ROOT.ROOT.RDataFrame',
-                cat: str,
-                ecm: int,
-                test: bool = False
-                ) -> 'ROOT.ROOT.RDataFrame':
+def training_ll(
+        df: 'ROOT.ROOT.RDataFrame',
+        cat: str,
+        ecm: int,
+        test: bool = False
+) -> 'ROOT.ROOT.RDataFrame':
     """Build training dataframe for leptonic channels without cutflow.
 
     Applies baseline cuts and derives all kinematic features for MVA training.
@@ -346,16 +346,13 @@ def training_ll(df: 'ROOT.ROOT.RDataFrame',
     return df
 
 
-
-# _______________________________________________________
-def presel_ll(df: 'ROOT.ROOT.RDataFrame',
-              cat: str,
-              ecm: int,
-              dataset: str,
-              test: bool = False
-              ) -> tuple['ROOT.ROOT.RDataFrame',
-                         list[Union['ROOT.TH1',
-                                    'ROOT.TParameter']]]:
+def presel_ll(
+        df: 'ROOT.ROOT.RDataFrame',
+        cat: str,
+        ecm: int,
+        dataset: str,
+        test: bool = False
+) -> tuple['ROOT.ROOT.RDataFrame', list[Union['ROOT.TH1', 'ROOT.TParameter']]]:
     """Apply leptonic preselection with full cutflow tracking.
 
     Executes complete preselection chain with event counting at each stage:
@@ -443,6 +440,11 @@ def presel_ll(df: 'ROOT.ROOT.RDataFrame',
     return df, params
 
 
+
+##############################
+### BRANCH LIST DEFINITION ###
+##############################
+
 branch_list_ll = [
     # Lepton kinematics (leading and subleading)
     'leading_p',    'leading_pT',    'leading_costheta',
@@ -470,7 +472,7 @@ branch_list_ll = [
     'leps_iso_no',
 ]
 
-def get_systs_list(cat: str) -> list[str]:
+def get_systs_list_ll(cat: str) -> list[str]:
     systs = [f'zll_recoil_m_{x}{y}' for x in ['sqrts'] for y in ['Up', 'Down']]
     if cat == 'ee':
         systs.extend(['zll_recoil_m_SCALE_ELUp', 'zll_recoil_m_SCALE_ELDown'])
@@ -478,4 +480,5 @@ def get_systs_list(cat: str) -> list[str]:
         systs.extend(['zll_recoil_m_SCALE_MUUp', 'zll_recoil_m_SCALE_MUDown'])
     else:
         raise ValueError(f'{cat = } not supported, choose between [ee, mumu, qq]')
+    # No histogram for BES, dedicated samples for this systematics
     return systs
