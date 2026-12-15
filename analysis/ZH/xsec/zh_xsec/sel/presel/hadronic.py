@@ -56,10 +56,9 @@ def veto_leptonic(
     return df
 
 
-def make_jets(
+def make_pseudojets(
         df: 'ROOT.ROOT.RDataFrame',
-        ecm: int,
-        njets: int
+        ecm: int
 ) -> 'ROOT.ROOT.RDataFrame':
 
     # Remove isolated photons and leptons from clustering
@@ -91,11 +90,23 @@ def make_jets(
     df = df.Define('RP_q',  'FCCAnalyses::ReconstructedParticle::get_charge(rps_sel)')
     df = df.Define('pseudo_jets', 'FCCAnalyses::JetClusteringUtils::set_pseudoJets(RP_px, RP_py, RP_pz, RP_e)')
 
+    return df
+
+
+def get_jets(df, njets: int):
     if njets==0:  # inclusive
         df = df.Define('clustered_jets_N0', 'JetClustering::clustering_kt(0.6, 0, 5, 1, 0)(pseudo_jets)')
     else:
         df = df.Define(f'clustered_jets_N{njets}', f'JetClustering::clustering_ee_kt(2, {njets}, 0, 10)(pseudo_jets)')
     df = df.Define(f'jets_N{njets}',    f'FCCAnalyses::JetClusteringUtils::get_pseudoJets(clustered_jets_N{njets})')
+
+    # Used in the SCALE_JET systematics definition
+    df = df.Define(f'jets_px_N{njets}', f'FCCAnalyses::JetClusteringUtils::get_px(jets_N{njets})')
+    df = df.Define(f'jets_py_N{njets}', f'FCCAnalyses::JetClusteringUtils::get_py(jets_N{njets})')
+    df = df.Define(f'jets_pz_N{njets}', f'FCCAnalyses::JetClusteringUtils::get_pz(jets_N{njets})')
+    df = df.Define(f'jets_e_N{njets}',  f'FCCAnalyses::JetClusteringUtils::get_e(jets_N{njets})')
+    df = df.Define(f'jets_m_N{njets}',  f'FCCAnalyses::JetClusteringUtils::get_m(jets_N{njets})')
+
     df = df.Define(f'jets_rp_N{njets}', f'FCCAnalyses::jets2rp(jets_N{njets})')
 
     return df
@@ -139,14 +150,14 @@ def compare_algo(
     df = df.Define(f'zqq_algo_p{tag}',        f'Vec_f r = {{zqq_p_N0{tag}, zqq_p_N2{tag}, zqq_p_N4{tag}, zqq_p_N6{tag}}}; return r;')
     df = df.Define(f'zqq_algo_recoil_m{tag}', f'Vec_f r = {{zqq_recoil_m_N0{tag}, zqq_recoil_m_N2{tag}, zqq_recoil_m_N4{tag}, zqq_recoil_m_N6{tag}}}; return r;')
     df = df.Define(f'njets_algo{tag}',        f'Vec_i r = {{(int)njets_cand_N0{tag}, (int)njets_cand_N2{tag}, (int)njets_cand_N4{tag}, (int)njets_cand_N6{tag}}}; return r;')
-    df = df.Define(f'njets_algo_target',       'Vec_i r = {0, 2, 4, 6}; return r;')
-    df = df.Define(f'best_clustering_idx{tag}', f'FCCAnalyses::best_clustering_idx(zqq_algo_m{tag}, zqq_algo_p{tag}, zqq_algo_recoil_m{tag}, njets_algo{tag}, njets_algo_target, {ecm})')
+    df = df.Define(f'njets_algo_target{tag}',  'Vec_i r = {0, 2, 4, 6}; return r;')
+    df = df.Define(f'best_idx{tag}',          f'FCCAnalyses::best_clustering_idx(zqq_algo_m{tag}, zqq_algo_p{tag}, zqq_algo_recoil_m{tag}, njets_algo{tag}, njets_algo_target{tag}, {ecm})')
 
-    hists.append(df.Histo1D((f'best_cluster_idx{tag}', '', *(15, -5, 10)), f'best_clustering_idx{tag}'))
+    hists.append(df.Histo1D((f'best_cluster_idx{tag}', '', *(15, -5, 10)), f'best_idx{tag}'))
 
     # njets for inclusive clustering
     hists.append(df.Histo1D((f'njets_incl{tag}', '', *(50, 0, 50)), f'njets_cand_N0{tag}'))
-    df_incl = df.Filter(f'best_clustering_idx{tag} == 0')
+    df_incl = df.Filter(f'best_idx{tag} == 0')
     hists.append(df_incl.Histo1D((f'njets_inclusive{tag}', '', *(50, 0, 50)), f'njets_cand_N0{tag}'))
 
     return df, hists
@@ -154,23 +165,23 @@ def compare_algo(
 
 def best_algo_variables(df: 'ROOT.ROOT.RDataFrame') -> 'ROOT.ROOT.RDataFrame':
 
-    df = df.Define('zqq',          'zqq_algo[best_clustering_idx]')
-    df = df.Define('zqq_m',        'zqq_algo_m[best_clustering_idx]')
-    df = df.Define('zqq_p',        'zqq_algo_p[best_clustering_idx]')
+    df = df.Define('zqq',          'zqq_algo[best_idx]')
+    df = df.Define('zqq_m',        'zqq_algo_m[best_idx]')
+    df = df.Define('zqq_p',        'zqq_algo_p[best_idx]')
     df = df.Define('zqq_e',        'FCCAnalyses::ReconstructedParticle::get_e(zqq)[0]')
     df = df.Define('zqq_pT',       'FCCAnalyses::ReconstructedParticle::get_pt(zqq)[0]')
     df = df.Define('zqq_theta',    'FCCAnalyses::ReconstructedParticle::get_theta(zqq)[0]')
     df = df.Define('zqq_costheta', 'FCCAnalyses::get_costheta(zqq)[0]')
-    df = df.Define('zqq_recoil_m', 'zqq_algo_recoil_m[best_clustering_idx]')
+    df = df.Define('zqq_recoil_m', 'zqq_algo_recoil_m[best_idx]')
 
-    df = df.Define('zqq_jets',          'zqq_algo_jets[best_clustering_idx]')
+    df = df.Define('zqq_jets',          'zqq_algo_jets[best_idx]')
     df = df.Define('zqq_jets_e',        'FCCAnalyses::ReconstructedParticle::get_e(zqq_jets)')
     df = df.Define('zqq_jets_p',        'FCCAnalyses::ReconstructedParticle::get_p(zqq_jets)')
     df = df.Define('zqq_jets_pT',       'FCCAnalyses::ReconstructedParticle::get_pt(zqq_jets)')
     df = df.Define('zqq_jets_theta',    'FCCAnalyses::ReconstructedParticle::get_theta(zqq_jets)')
     df = df.Define('zqq_jets_costheta', 'FCCAnalyses::get_costheta(zqq_jets)')
 
-    df = df.Define('njets', 'njets_algo[best_clustering_idx]')
+    df = df.Define('njets', 'njets_algo[best_idx]')
 
     return df
 
@@ -260,8 +271,11 @@ def define_systs(
 ) -> tuple['ROOT.RDataFrame', list['ROOT.RDataFrame', 'ROOT.TParameter']]:
 
     # sqrt(s) uncertainty
-    df = df.define(f'zqq_recoil_sqrtsUp', f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm} + 0.002)(zqq)')
-    df = df.define(f'zqq_recoil_sqrtsDw', f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm} - 0.002)(zqq)')
+    df = df.Define(f'zqq_recoil_sqrtsUp', f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm} + 0.002)(zqq)')
+    df = df.Define(f'zqq_recoil_sqrtsDw', f'FCCAnalyses::ReconstructedParticle::recoilBuilder({ecm} - 0.002)(zqq)')
+
+    df = df.Define('zqq_m_sqrtsUp',   'Vec_f r = {zqq_m}; return r[0]')
+    df = df.Define('zqq_m_sqrtsDown', 'Vec_f r = {zqq_m}; return r[0]')
 
     df = df.Define('zqq_recoil_m_sqrtsUp',   'FCCAnalyses::ReconstructedParticle::get_mass(zqq_recoil_sqrtsUp)[0]')
     df = df.Define('zqq_recoil_m_sqrtsDown', 'FCCAnalyses::ReconstructedParticle::get_mass(zqq_recoil_sqrtsDw)[0]')
@@ -277,11 +291,11 @@ def define_systs(
     df, hists = compare_algo(df, hists, ecm, jan, '_scaleUp')
     df, hists = compare_algo(df, hists, ecm, jan, '_scaleDw')
 
-    df = df.Define('zqq_m_SCALE_JETUp',   'zqq_algo_m_scaleUp[best_clustering_idx_scaleUp]')
-    df = df.Define('zqq_m_SCALE_JETDown', 'zqq_algo_m_scaleDw[best_clustering_idx_scaleDw]')
+    df = df.Define('zqq_m_SCALE_JETUp',   'zqq_algo_m_scaleUp[best_idx_scaleUp]')
+    df = df.Define('zqq_m_SCALE_JETDown', 'zqq_algo_m_scaleDw[best_idx_scaleDw]')
 
-    df = df.Define('zqq_recoil_m_SCALE_JETUp',   'zqq_algo_recoil_m_scaleUp[best_clustering_idx_scaleUp]')
-    df = df.Define('zqq_recoil_m_SCALE_JETDown', 'zqq_algo_recoil_m_scaleDw[best_clustering_idx_scaleDw]')
+    df = df.Define('zqq_recoil_m_SCALE_JETUp',   'zqq_algo_recoil_m_scaleUp[best_idx_scaleUp]')
+    df = df.Define('zqq_recoil_m_SCALE_JETDown', 'zqq_algo_recoil_m_scaleDw[best_idx_scaleDw]')
 
     return df, hists
 
@@ -315,10 +329,12 @@ def training_qq(
     df = veto_leptonic(df, 'mumu', ecm)
     df = veto_leptonic(df, 'ee',   ecm)
 
-    df = make_jets(df, ecm)
+
+    df = make_pseudojets(df, ecm)
 
     # Perform possible clusterings
     for i in [0, 2, 4, 6]:
+        df = get_jets(df, i)
         df = recoil_builder(df, ecm, i)
 
     df, _ = compare_algo(df, [], ecm, jan)
@@ -326,7 +342,7 @@ def training_qq(
     ##########
     ### CUT 2: remove events failing clustering
     ##########
-    df = df.Filter('best_clustering_idx >= 0')
+    df = df.Filter('best_idx >= 0')
 
     df = best_algo_variables(df)
     df = jets_kinematics(df)
@@ -417,10 +433,11 @@ def presel_qq(
     df = veto_leptonic(df, 'ee',   ecm)
     df, hists = cutflow(df, hists, 1)
 
-    df = make_jets(df, ecm)
+    df = make_pseudojets(df, ecm)
 
     # Perform possible clusterings
     for i in [0, 2, 4, 6]:
+        df = get_jets(df, i)
         df = recoil_builder(df, ecm, i)
 
     df, hists = compare_algo(df, hists, ecm, jan)
@@ -428,14 +445,14 @@ def presel_qq(
     ##########
     ### CUT 2: remove events failing clustering
     ##########
-    df = df.Filter('best_clustering_idx >= 0')
+    df = df.Filter('best_idx >= 0')
     df, hists = cutflow(df, hists, 2)
 
     df = best_algo_variables(df)
     df = jets_kinematics(df)
     df = W_reconstruction(df)
     df = additional_variable(df, ecm)
-    df = define_systs(df, hists, ecm, jan)
+    df, hists = define_systs(df, hists, ecm, jan)
 
 
 
@@ -508,7 +525,7 @@ branch_list_qq =[
     'visibleEnergy',                                             # Visible energy
     'missingEnergy', 'cosTheta_miss', 'missingMass',             # Missing energy variables
     'thrust', 'thrust_costheta',                                 # Thrust variables
-    'njets', 'best_clustering_idx',                              # Number of jets and best clustering variable
+    'njets', 'best_idx',                                         # Number of jets and best clustering variable
     'H',                                                         # Higgsstrahlungness
     'W1_m', 'W1_p', 'W1_costheta',                               # W1 variables (4 jets algorithm)
     'W2_m', 'W2_p', 'W2_costheta',                               # W2 variables (4 jets algorithm)
