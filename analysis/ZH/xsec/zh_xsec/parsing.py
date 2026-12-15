@@ -315,6 +315,18 @@ def add_combine_args(
 ) -> None:
     args = group if group is not None else parser.add_argument_group('Combine arguments')
     args.add_argument(
+        '--only-stat',
+        action='store_true',
+        default=False,
+        help='Do not include systematics uncertainties, only do statistical fit (also remove bkg normalization)'
+    )
+    args.add_argument(
+        '--no-systs',
+        action='store_true',
+        default=False,
+        help='Do not include systematics uncertainties (bkg normalization always included)'
+    )
+    args.add_argument(
         '--mc-stats',
         action='store_true',
         default=False,
