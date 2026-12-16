@@ -51,8 +51,8 @@ quiet = not arg.verbose
 # Custom plot arguments for specific variables
 args = {'cosTheta_miss': {'xmin': 0.9},
         'zll_recoil_m': {240: {'*_high': {'xmin':120, 'xmax':140, 'strict': False}}},
-        'best_cluster_idx':    {'xlabels': ['No pair', 'Inclusive', 'N = 2', 'N = 4', 'N = 6']},
-        'best_clustering_idx': {'xlabels': [           'Inclusive', 'N = 2', 'N = 4', 'N = 6']}}
+        'best_cluster_idx': {'xlabels': ['No pair', 'Inclusive', 'N = 2', 'N = 4', 'N = 6']},
+        'best_idx':         {'xlabels': [           'Inclusive', 'N = 2', 'N = 4', 'N = 6']}}
 
 
 VARIABLES = {
