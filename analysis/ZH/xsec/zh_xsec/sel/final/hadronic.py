@@ -180,7 +180,7 @@ histos_qq = {
                             'bin':2000,'xmin':0,'xmax':200},
 
     # Jet clustering variables
-    'best_clustering_idx': {'name':'best_clustering_idx',
+    'best_idx':            {'name':'best_idx',
                             'title':'Best clustering algorithm',
                             'bin':4,'xmin':0,'xmax':4},
 

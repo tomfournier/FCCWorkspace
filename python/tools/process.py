@@ -252,7 +252,8 @@ def get_hist(
     inputdir: str,
     suffix: str = '',
     rebin: int = 1,
-    proc_scales: dict[str, float] = {}
+    proc_scales: dict[str, float] = {},
+    warn_missing: bool = True
 ) -> 'ROOT.TH1':
     '''
     Retrieve a histogram for a single process from ROOT file.
@@ -286,10 +287,16 @@ def get_hist(
         if f: f.Close()
         return None
 
-    # Retrieve histogram and check if found
+    # Retrieve the object and reject missing or non-histogram ROOT objects
     h = f.Get(hName)
-    if h is None:
-        LOGGER.warning(f'Histogram {hName} not found in {fpath}')
+    if not h:
+        if warn_missing:
+            LOGGER.warning(f'Histogram {hName} not found in {fpath}')
+        f.Close()
+        return None
+    if not h.InheritsFrom('TH1'):
+        if warn_missing:
+            LOGGER.warning(f'Object {hName} in {fpath} is a {h.ClassName()}, not a histogram')
         f.Close()
         return None
 

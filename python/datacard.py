@@ -198,6 +198,7 @@ def datacard_root(
                 result.Add(hist)
 
         if result is None:
+            LOGGER.error(f'Problem occured with: {", ".join(proc_list)}')
             raise ValueError('A process list must contain at least one process')
         if intLumi != 1: result.Scale(intLumi)
         if rebin   != 1: result.Rebin(rebin)

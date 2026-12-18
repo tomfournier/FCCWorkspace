@@ -49,14 +49,14 @@ inputdir = loc.get('HIST_RAW', cat, ecm)
 
 samples = list(get_process_list(cat, ecm).keys())
 hNames = ['zll_recoil_m', 'zll_recoil_m_tot'] if cat in ['ee', 'mumu'] else \
-    ['zqq_recoil_m', 'zqq_recoil_m_tot', 'zqq_m_recoil_m_mva', 'zqq_m_recoil_m_old_mva']
+    ['zqq_m_recoil_m_mva', 'zqq_m_recoil_m_old_mva']
 
 # c.o.m and lepton momentum scale variation
 # No suffix for BES, special sample for this systematic
 systematics = {
     'ee':   ['sqrts', 'SCALE_EL'],
     'mumu': ['sqrts', 'SCALE_MU'],
-    'qq':   ['sqrts', 'JES', 'JER']
+    'qq':   ['sqrts', 'SCALE_JET']
 }[cat]
 
 # Define cross-section scaling factors based on polarization or luminosity
@@ -102,8 +102,8 @@ def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
 
         h_high = h_low = None
         for high_name, low_name in input_names:
-            h_high = get_hist(high_name, proc, inputdir, suffix_high, 1, proc_scales)
-            h_low  = get_hist(low_name,  proc, inputdir, suffix_low,  1, proc_scales)
+            h_high = get_hist(high_name, proc, inputdir, suffix_high, 1, proc_scales, False)
+            h_low  = get_hist(low_name,  proc, inputdir, suffix_low,  1, proc_scales, False)
             if h_high is not None and h_low is not None:
                 break
 
@@ -118,7 +118,7 @@ def process_hist(hName: str, hists: list, proc: str, sel: str) -> list:
             h = concat([h_low, h_high], hName, f'{hName}_fit{hist_sfx}')
             h_list.extend([h, h_high, h_low])
         elif 'TH2' in class_name or 'TH3' in class_name:
-            h_high.SetName(f'{hName}_fit_high_')
+            h_high.SetName(f'{hName}_fit_high')
             h_high_1D = unroll(h_high, f'{hName}_fit_high_1D{hist_sfx}')
             h_low_1D  = unroll(h_low,  f'{hName}_fit_low_1D{hist_sfx}')
             h_list.extend([h_high, h_low, h_high_1D, h_low_1D])
